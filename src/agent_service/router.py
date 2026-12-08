@@ -16,7 +16,7 @@ import random
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
-from .breaker import OPEN, CircuitBreaker, Permit
+from .breaker import DEGRADED, OPEN, CircuitBreaker, Permit
 from .config import ServiceConfig
 from .limits import RetryBudget, backoff_delay
 from .llm import LLMClient, LLMRequest, ProviderError, parse_frame
@@ -40,6 +40,10 @@ class Session:
     chunks: int = 0
     attempts: int = 0
     providers: list[str] = field(default_factory=list)
+    #: Attempts that were half-open probes and failed; not counted against max_attempts.
+    probe_failures: int = 0
+    #: Total time this session has been held waiting for a provider.
+    held_s: float = 0.0
     first_chunk_at: float = 0.0
     outcome: str = ""
     error_code: str = ""
@@ -94,39 +98,109 @@ class ProviderRouter:
         return max(1.0, min(p.breaker.retry_after() for p in self.providers))
 
     def _acquire(self, *, exclude: Provider | None, resuming: bool) -> tuple[Provider, Permit] | None:
+        """Pick a provider with room. Degraded (slow) providers are tried last."""
+        spill: list[Provider] = []
         for prov in self.providers:
             if prov is exclude:
                 continue
-            limit = prov.limit + (prov.failover_headroom if resuming else 0)
-            if prov.inflight >= limit:
+            if prov.breaker.state == DEGRADED:
+                spill.append(prov)
                 continue
-            permit = prov.breaker.allow()
-            if permit is not None:
-                return prov, permit
-        return None
-
-    async def _wait_for_provider(self, exclude: Provider | None, resuming: bool) -> tuple[Provider, Permit] | None:
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + self.cfg.failover_wait_s
-        while loop.time() < deadline:
-            await asyncio.sleep(min(self._rng.uniform(0.05, 0.15), max(0.001, deadline - loop.time())))
-            got = self._acquire(exclude=exclude, resuming=resuming)
+            got = self._take(prov, resuming)
+            if got is not None:
+                return got
+        for prov in spill:
+            got = self._take(prov, resuming)
             if got is not None:
                 return got
         return None
 
-    async def _first_frame(self, frames: AsyncIterator[bytes], prov: Provider, permit: Permit) -> bytes:
-        """Wait for the first frame; mark the call slow as soon as it is late."""
+    @staticmethod
+    def _take(prov: Provider, resuming: bool) -> tuple[Provider, Permit] | None:
+        limit = prov.limit + (prov.failover_headroom if resuming else 0)
+        if prov.inflight >= limit:
+            return None
+        permit = prov.breaker.allow()
+        return None if permit is None else (prov, permit)
+
+    def _take_with_budget(self, prov: Provider, resuming: bool) -> tuple[Provider, Permit] | None:
+        """Return to the provider that just failed: allowed only with a retry-budget token."""
+        got = self._take(prov, resuming)
+        if got is None:
+            return None
+        if prov.budget.try_withdraw():
+            return got
+        prov.breaker.release(got[1])
+        return None
+
+    async def _hold(
+        self, sess: Session, exclude: Provider | None, resuming: bool, found: list[tuple[Provider, Permit]],
+    ) -> AsyncIterator[bytes]:
+        """Hold a session until a provider can take it.
+
+        The time a session may spend held is ``provider_wait_s`` in total, over
+        all the times it is held. A session that has not sent a token yet is
+        held only for what is left of the queue deadline.
+
+        Yields a ``waiting`` event every ``heartbeat_s`` so the client knows the
+        stream is alive. Other providers are taken as soon as they admit the
+        call; the provider that just failed is used again only after
+        ``retry_cap_s`` and only with a retry-budget token. On success the result
+        is appended to ``found``.
+        """
         cfg = self.cfg
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        # Before the first token the session is still inside the queue deadline;
+        # once tokens have been sent it may be held for provider_wait_s in total.
+        budget = cfg.provider_wait_s if sess.chunks else min(cfg.provider_wait_s, cfg.max_queue_wait_s - sess.queue_wait_s)
+        deadline = started + max(0.0, budget - sess.held_s)
+        next_beat = started + cfg.heartbeat_s
+        try:
+            while True:
+                now = loop.time()
+                if now >= deadline:
+                    return
+                await asyncio.sleep(min(self._rng.uniform(0.05, 0.15), max(0.001, deadline - now)))
+                now = loop.time()
+                got = self._acquire(exclude=exclude, resuming=resuming)
+                if got is None and exclude is not None and now - started >= cfg.retry_cap_s:
+                    got = self._take_with_budget(exclude, resuming)
+                if got is not None:
+                    found.append(got)
+                    return
+                if now >= next_beat:
+                    next_beat = now + cfg.heartbeat_s
+                    self.m.held.inc()
+                    yield sse("waiting", {
+                        "reason": "no_provider_available",
+                        "chunks_sent": sess.chunks,
+                        "waited_s": round(sess.held_s + now - started, 1),
+                    })
+        finally:
+            sess.held_s += loop.time() - started
+
+    async def _first_frame(self, frames: AsyncIterator[bytes], prov: Provider, permit: Permit, factor: float) -> bytes:
+        """Wait for the first frame; mark the call slow as soon as it is late.
+
+        A half-open probe is not marked early: its outcome decides the next
+        breaker state, so it is recorded as slow only if a frame does arrive
+        (provider answering slowly) and as an error if none does.
+        """
+        cfg = self.cfg
+        timeout = cfg.ttft_timeout_s * factor
         task = asyncio.ensure_future(anext(frames))
         try:
             done, _ = await asyncio.wait({task}, timeout=cfg.slow_ttft_s)
             if not done:
-                prov.breaker.record(permit, "slow")
                 self.m.slow_calls.inc(prov.name)
-                done, _ = await asyncio.wait({task}, timeout=max(0.0, cfg.ttft_timeout_s - cfg.slow_ttft_s))
+                if not permit.probe:
+                    prov.breaker.record(permit, "slow")
+                done, _ = await asyncio.wait({task}, timeout=max(0.0, timeout - cfg.slow_ttft_s))
                 if not done:
-                    raise ProviderError("timeout", f"{prov.name}: no first chunk in {cfg.ttft_timeout_s:g}s")
+                    raise ProviderError("timeout", f"{prov.name}: no first chunk in {timeout:g}s")
+                if permit.probe and task.exception() is None:
+                    prov.breaker.record(permit, "slow")
             try:
                 return task.result()
             except StopAsyncIteration:
@@ -145,7 +219,12 @@ class ProviderRouter:
         texts: list[str] | None = [] if self.keep_text else None
         previous: Provider | None = None
 
-        got = self._acquire(exclude=None, resuming=False) or await self._wait_for_provider(None, False)
+        found: list[tuple[Provider, Permit]] = []
+        got = self._acquire(exclude=None, resuming=False)
+        if got is None:
+            async for beat in self._hold(sess, None, False, found):
+                yield beat
+            got = found.pop() if found else None
         while True:
             if got is None:
                 sess.outcome = "truncated" if next_index else "failed"
@@ -178,8 +257,11 @@ class ProviderRouter:
             frames = prov.client.stream(request)
             error: ProviderError | None = None
             first = True
+            # A degraded provider is slow but answering: wait longer for it.
+            factor = cfg.degraded_timeout_factor if prov.breaker.state == DEGRADED else 1.0
+            chunk_timeout = cfg.chunk_timeout_s * factor
             try:
-                raw = await self._first_frame(frames, prov, permit)
+                raw = await self._first_frame(frames, prov, permit, factor)
                 while True:
                     is_done, _ = parse_frame(raw, next_index)
                     if first:
@@ -209,10 +291,10 @@ class ProviderRouter:
                     sess.chunks = next_index
                     yield b"event: token\ndata: " + raw + b"\n\n"
                     try:
-                        async with asyncio.timeout(cfg.chunk_timeout_s):
+                        async with asyncio.timeout(chunk_timeout):
                             raw = await anext(frames)
                     except TimeoutError:
-                        raise ProviderError("timeout", f"{prov.name}: no chunk in {cfg.chunk_timeout_s:g}s") from None
+                        raise ProviderError("timeout", f"{prov.name}: no chunk in {chunk_timeout:g}s") from None
                     except StopAsyncIteration:
                         raise ProviderError("reset", f"{prov.name}: stream ended without a terminal frame") from None
             except ProviderError as exc:
@@ -220,8 +302,10 @@ class ProviderRouter:
                 m.attempts.inc(prov.name, exc.kind)
                 if exc.kind == "malformed":
                     m.malformed.inc(prov.name)
+                if permit.probe:
+                    sess.probe_failures += 1
                 if permit.settled:
-                    prov.breaker.record_late_error()
+                    prov.breaker.record_late_error(permit)
                 else:
                     prov.breaker.record(permit, "error")
             finally:
@@ -235,7 +319,7 @@ class ProviderRouter:
             assert error is not None
             previous = prov
             got = None
-            if not error.retryable or sess.attempts >= cfg.max_attempts:
+            if not error.retryable or sess.attempts - sess.probe_failures >= cfg.max_attempts:
                 sess.outcome = "truncated" if next_index else "failed"
                 sess.error_code = "provider_error"
                 yield sse("error", {
@@ -263,7 +347,9 @@ class ProviderRouter:
                         continue
                 else:
                     m.retry_budget_exhausted.inc()
-            # 3. Wait briefly for the other provider to free a slot.
-            got = await self._wait_for_provider(prov, True)
+            # 3. Hold the session until a provider can take it (bounded).
+            async for beat in self._hold(sess, prov, True, found):
+                yield beat
+            got = found.pop() if found else None
             if got is not None:
-                m.retries.inc("failover")
+                m.retries.inc("failover" if got[0] is not prov else "same_provider")

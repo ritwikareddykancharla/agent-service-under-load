@@ -65,13 +65,13 @@ def results_block(doc: dict) -> str:
             "",
         ]
     out += [
-        "| Fault | System | Completed in full | Completed /s | TTFT p50 / p95 / p99 (s) | Completion p50 / p95 / p99 (s) | Truncated or corrupt streams | Refused or failed before first token | Jain's index | Worst tenant TTFT p95 (s) | Provider calls per session | Recovery time | Peak RSS (MB) | Peak open streams |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| Fault | System | Completed in full | Completed, first token within {doc['ttft_objective_s']:g} s | Completed /s | TTFT p50 / p95 / p99 (s) | Completion p50 / p95 / p99 (s) | Truncated or corrupt streams | Refused or failed before first token | Jain's index | Worst tenant TTFT p95 (s) | Provider calls per session | Recovery time | Peak RSS (MB) | Peak open streams |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in runs:
         s = r["summary"]
         out.append(
-            f"| {r['title']} | {name(r['system'])} | {pct(s['success_rate_compliant'])} | {f(s['ok_per_s'], 1)} | "
+            f"| {r['title']} | {name(r['system'])} | {pct(s['success_rate_compliant'])} | {pct(s['goodput_rate'])} | {f(s['ok_per_s'], 1)} | "
             f"{f(s['ttft_p50_s'])} / {f(s['ttft_p95_s'])} / {f(s['ttft_p99_s'])} | "
             f"{f(s['completion_p50_s'], 1)} / {f(s['completion_p95_s'], 1)} / {f(s['completion_p99_s'], 1)} | "
             f"{s['truncated_streams'] + s['corrupted_streams']} | {s['rejected_at_admission'] + s['failed_before_first_chunk']} | "
@@ -83,6 +83,7 @@ def results_block(doc: dict) -> str:
         "How to read the table:",
         "",
         f"- Rows cover sessions arriving after a {runs[0]['measured_from_s']} s warm-up, from tenants that stayed within their limits. In the 20x scenario the flooding tenant is excluded from the latency and completion columns (it is included in Jain's index). Clients that the scenario makes slow, and the 3% that cancel on purpose, are counted separately.",
+        f"- \"Completed, first token within {doc['ttft_objective_s']:g} s\" is the share of offered sessions that completed in full and got their first token within {doc['ttft_objective_s']:g} s of sending the request (queueing included). The objective is the same for both systems.",
         "- TTFT covers sessions that received a first token; completion latency covers sessions that completed. Both must be read next to the completion rate: a system that drops slow sessions shows better percentiles.",
         "- \"Refused or failed before first token\" adds 429/503 responses, queue timeouts, provider failures before any output, and client-side timeouts (15 s without a first token).",
         "- Jain's index is over per-tenant (completed sessions / entitled sessions), where entitled sessions are the tenant's arrivals capped each second at its provisioned rate.",
@@ -92,8 +93,8 @@ def results_block(doc: dict) -> str:
         "",
         "During and after each fault (sessions arriving in that phase):",
         "",
-        "| Fault | System | Phase | Completed in full | TTFT p50 / p95 (s) | Refused at admission | Failed before first token | Truncated or corrupt |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        f"| Fault | System | Phase | Completed in full | Completed, first token within {doc['ttft_objective_s']:g} s | TTFT p50 / p95 (s) | Refused at admission | Failed before first token | Truncated or corrupt |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in runs:
         for phase in ("during", "after"):
@@ -101,7 +102,7 @@ def results_block(doc: dict) -> str:
             if not p:
                 continue
             out.append(
-                f"| {r['title']} | {name(r['system'])} | {phase} ({p['from_s']}-{p['to_s']} s) | {pct(p['success_rate'])} | "
+                f"| {r['title']} | {name(r['system'])} | {phase} ({p['from_s']}-{p['to_s']} s) | {pct(p['success_rate'])} | {pct(p['goodput_rate'])} | "
                 f"{f(p['ttft_p50_s'])} / {f(p['ttft_p95_s'])} | {p['rejected_at_admission']} | {p['failed_before_first_chunk']} | "
                 f"{p['truncated'] + p['corrupted']} |"
             )
@@ -151,7 +152,7 @@ def bedrock_block() -> str:
         f"with `max_tokens={doc['max_tokens']}`. TTFT is measured at the HTTP client.",
         "",
         "| Case | Primary > fallback | Served by | Requests | Completed | TTFT min (s) | TTFT p50 (s) | TTFT max (s) |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for case in doc["cases"]:
         for group in case["served_by"]:
@@ -178,6 +179,7 @@ def findings_block(doc: dict) -> str:
         x, y = a["summary"], b["summary"]
         out.append(
             f"- **{a['title']}.** Completed in full: service {pct(x['success_rate_compliant'])}, baseline {pct(y['success_rate_compliant'])}. "
+            f"Completed with first token within the objective: {pct(x['goodput_rate'])} against {pct(y['goodput_rate'])}. "
             f"TTFT p95: {f(x['ttft_p95_s'])} s against {f(y['ttft_p95_s'])} s. "
             f"Truncated or corrupt streams: {x['truncated_streams'] + x['corrupted_streams']} against {y['truncated_streams'] + y['corrupted_streams']}. "
             f"Refused or failed before first token: {x['rejected_at_admission'] + x['failed_before_first_chunk']} against {y['rejected_at_admission'] + y['failed_before_first_chunk']}. "

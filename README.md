@@ -5,13 +5,13 @@
 A multi-tenant service that runs streaming agent sessions at high concurrency and keeps serving when its model provider does not. It comes with a naive baseline of the same API, an in-repo load generator, five injected faults, and a recorded comparison of the two under each fault.
 
 - Async FastAPI front end, responses streamed as server-sent events (SSE)
-- Bounded work queue with admission control (429 / 503 with `Retry-After`)
+- Bounded work queue with a queue deadline tied to a time-to-first-token objective; admission control (429 / 503 with `Retry-After`) once the bounds are reached
 - Per-tenant rate limits and concurrency limits, weighted fair scheduling across tenants
 - Backpressure toward slow clients, bounded per-session buffers, client-cancellation handling
 - One provider interface with three implementations: two simulated providers and Amazon Bedrock
-- Circuit breakers driven by rolling error rate and rolling slow-call rate
+- Circuit breakers driven by rolling error rate (open) and rolling slow-call rate (degraded: still used, after the other provider)
 - Retries with jitter and a retry budget; failover to the second provider mid-stream without gaps or duplicates
-- Fast, explicit degradation when both providers are down
+- When both providers are down: queued and in-flight sessions are held for a bounded time and served on recovery; new arrivals get 503 once the queue bound is reached
 - Prometheus-format metrics
 
 No agent framework is used. The scheduler, breaker, retry budget, router, SSE response and metrics are written in this repository (about 1,500 lines of Python including the baseline).
@@ -97,30 +97,31 @@ uv run python bench/report.py         # rewrites the results sections of this RE
 
 Recorded 2026-12-08 on one machine: Apple M5, 10 logical CPUs, 16.0 GB, macOS-26.6.2-arm64-arm-64bit-Mach-O, Python 3.13.15. One server process (single event loop) and 3 load-generator processes on localhost. Workload: 29365 seeded sessions over 170 s at 175 sessions/s across 20 tenants (Zipf exponent 0.9, seed 20261208); each scenario replays the first 80 s unless noted.
 
-**Concurrency reached.** In the no-fault run the service held a peak of 1406 concurrently open client streams (1219 counted by the server at a scrape) and completed 100.0% of 12058 measured sessions, with event-loop lag p99 0.225 s and max 0.553 s. The highest peak of open client streams the service carried in any scenario was 2457.
+**Concurrency reached.** In the no-fault run the service held a peak of 1316 concurrently open client streams (1128 counted by the server at a scrape) and completed 100.0% of 12058 measured sessions, with event-loop lag p99 0.072 s and max 0.302 s. The highest peak of open client streams the service carried in any scenario was 3089.
 
-| Fault | System | Completed in full | Completed /s | TTFT p50 / p95 / p99 (s) | Completion p50 / p95 / p99 (s) | Truncated or corrupt streams | Refused or failed before first token | Jain's index | Worst tenant TTFT p95 (s) | Provider calls per session | Recovery time | Peak RSS (MB) | Peak open streams |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| No fault (control) | service | 100.0% | 172.2 | 0.47 / 0.88 / 1.18 | 5.3 / 13.7 / 21.1 | 0 | 2 | 1.000 | 0.96 | 1.00 | n/a | 94 | 1406 |
-| No fault (control) | baseline | 100.0% | 172.3 | 0.46 / 0.82 / 1.01 | 5.2 / 13.6 / 20.9 | 0 | 0 | 1.000 | 0.88 | 1.00 | n/a | 96 | 1316 |
-| Provider A outage | service | 90.6% | 156.1 | 0.64 / 2.73 / 3.90 | 6.5 / 16.7 / 24.4 | 0 | 1133 | 0.999 | 2.90 | 1.11 | 8 s | 88 | 1534 |
-| Provider A outage | baseline | 92.0% | 158.5 | 0.58 / 5.27 / 9.50 | 6.3 / 17.3 / 24.5 | 950 | 10 | 0.999 | 8.72 | 1.84 | 0 s | 129 | 2157 |
-| Provider A latency spike | service | 81.8% | 140.9 | 0.56 / 3.89 / 4.97 | 6.8 / 24.7 / 33.5 | 0 | 2194 | 0.999 | 4.67 | 1.15 | 6 s | 128 | 2435 |
-| Provider A latency spike | baseline | 100.0% | 172.3 | 0.59 / 4.49 / 5.42 | 6.8 / 28.8 / 38.0 | 0 | 0 | 1.000 | 4.67 | 2.35 | 2 s | 161 | 2977 |
-| Malformed streaming chunks | service | 100.0% | 172.2 | 0.46 / 0.84 / 1.09 | 5.4 / 14.5 / 22.1 | 0 | 2 | 1.000 | 0.88 | 1.11 | 0 s | 93 | 1386 |
-| Malformed streaming chunks | baseline | 88.0% | 151.6 | 0.46 / 0.82 / 1.01 | 5.0 / 12.8 / 20.1 | 1410 | 37 | 0.999 | 0.88 | 1.00 | 0 s | 94 | 1255 |
-| One tenant at 20x its share | service | 100.0% | 156.4 | 0.46 / 0.83 / 1.02 | 5.3 / 13.6 / 21.2 | 0 | 2 | 1.000 | 0.89 | 1.00 | 2 s | 93 | 1674 |
-| One tenant at 20x its share | baseline | 96.9% | 151.6 | 0.88 / 9.29 / 12.85 | 7.5 / 19.4 / 26.0 | 0 | 339 | 0.517 | 11.19 | 16.66 | 14 s | 226 | 6135 |
-| Slow-consumer clients | service | 100.0% | 164.1 | 0.46 / 0.83 / 1.05 | 5.2 / 13.7 / 21.1 | 0 | 2 | 1.000 | 0.88 | 1.00 | n/a | 132 | 1792 |
-| Slow-consumer clients | baseline | 100.0% | 164.1 | 0.47 / 0.87 / 1.13 | 5.3 / 13.9 / 21.5 | 0 | 0 | 1.000 | 0.95 | 1.02 | n/a | 214 | 1885 |
-| Both providers down | service | 69.9% | 120.4 | 0.46 / 0.86 / 1.17 | 5.0 / 12.8 / 19.8 | 947 | 2681 | 0.999 | 0.93 | 1.06 | 2 s | 98 | 1458 |
-| Both providers down | baseline | 87.9% | 151.5 | 0.55 / 13.14 / 14.41 | 6.3 / 20.0 / 25.8 | 947 | 509 | 0.999 | 13.74 | 5.87 | 8 s | 171 | 2991 |
-| All faults in sequence | service | 89.2% | 136.6 | 0.58 / 2.90 / 4.96 | 6.5 / 19.8 / 28.1 | 0 | 2556 | 1.000 | 3.23 | 1.14 | n/a | 112 | 2457 |
-| All faults in sequence | baseline | 94.4% | 144.6 | 0.59 / 4.88 / 8.69 | 6.4 / 21.2 / 29.1 | 1305 | 14 | 0.863 | 5.05 | 6.33 | n/a | 220 | 4552 |
+| Fault | System | Completed in full | Completed, first token within 5 s | Completed /s | TTFT p50 / p95 / p99 (s) | Completion p50 / p95 / p99 (s) | Truncated or corrupt streams | Refused or failed before first token | Jain's index | Worst tenant TTFT p95 (s) | Provider calls per session | Recovery time | Peak RSS (MB) | Peak open streams |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No fault (control) | service | 100.0% | 100.0% | 172.2 | 0.46 / 0.84 / 1.06 | 5.3 / 13.6 / 21.0 | 0 | 2 | 1.000 | 0.89 | 1.00 | n/a | 91 | 1316 |
+| No fault (control) | baseline | 100.0% | 100.0% | 172.3 | 0.46 / 0.82 / 1.01 | 5.2 / 13.5 / 20.9 | 0 | 0 | 1.000 | 0.88 | 1.00 | n/a | 96 | 1321 |
+| Provider A outage | service | 100.0% | 86.7% | 172.2 | 0.70 / 6.45 / 7.75 | 7.4 / 18.2 / 25.6 | 0 | 2 | 1.000 | 8.72 | 1.11 | 8 s | 136 | 2485 |
+| Provider A outage | baseline | 92.0% | 84.5% | 158.6 | 0.58 / 5.26 / 9.52 | 6.3 / 17.2 / 24.2 | 946 | 13 | 0.999 | 8.42 | 1.85 | 0 s | 131 | 2139 |
+| Provider A latency spike | service | 100.0% | 95.9% | 172.2 | 0.64 / 4.83 / 6.55 | 7.3 / 28.9 / 37.8 | 0 | 2 | 1.000 | 7.00 | 1.03 | 7 s | 140 | 3006 |
+| Provider A latency spike | baseline | 100.0% | 98.6% | 172.3 | 0.58 / 4.12 / 5.10 | 6.6 / 28.8 / 37.9 | 0 | 0 | 1.000 | 4.62 | 1.67 | 1 s | 160 | 2891 |
+| Malformed streaming chunks | service | 100.0% | 100.0% | 172.2 | 0.46 / 0.83 / 1.09 | 5.4 / 14.4 / 22.1 | 0 | 2 | 1.000 | 0.89 | 1.11 | 0 s | 94 | 1380 |
+| Malformed streaming chunks | baseline | 88.0% | 88.0% | 151.6 | 0.46 / 0.82 / 1.01 | 5.0 / 12.8 / 20.1 | 1410 | 37 | 0.999 | 0.88 | 1.00 | 0 s | 94 | 1254 |
+| One tenant at 20x its share | service | 100.0% | 100.0% | 156.4 | 0.46 / 0.81 / 1.00 | 5.2 / 13.5 / 21.1 | 0 | 2 | 1.000 | 0.88 | 1.00 | 0 s | 93 | 1683 |
+| One tenant at 20x its share | baseline | 98.3% | 82.8% | 153.7 | 0.89 / 9.40 / 13.26 | 7.3 / 19.2 / 26.7 | 0 | 191 | 0.507 | 12.12 | 21.44 | 15 s | 236 | 5821 |
+| Slow-consumer clients | service | 100.0% | 100.0% | 164.1 | 0.46 / 0.83 / 1.05 | 5.3 / 13.7 / 21.2 | 0 | 2 | 1.000 | 0.89 | 1.00 | n/a | 132 | 1784 |
+| Slow-consumer clients | baseline | 100.0% | 100.0% | 164.1 | 0.46 / 0.83 / 1.06 | 5.3 / 13.7 / 21.2 | 0 | 0 | 1.000 | 0.89 | 1.01 | n/a | 254 | 1802 |
+| Both providers down | service | 89.4% | 79.6% | 154.1 | 0.54 / 8.51 / 10.40 | 6.7 / 25.6 / 35.0 | 0 | 1273 | 0.999 | 10.22 | 1.13 | 11 s | 156 | 3089 |
+| Both providers down | baseline | 87.9% | 72.2% | 151.4 | 0.55 / 13.09 / 14.34 | 6.3 / 19.9 / 25.6 | 947 | 516 | 0.999 | 13.52 | 5.87 | 8 s | 170 | 2996 |
+| All faults in sequence | service | 100.0% | 96.9% | 153.1 | 0.56 / 4.63 / 6.18 | 6.5 / 21.0 / 28.7 | 0 | 2 | 1.000 | 7.32 | 1.08 | n/a | 147 | 2928 |
+| All faults in sequence | baseline | 94.4% | 89.8% | 144.5 | 0.60 / 4.98 / 8.96 | 6.5 / 21.3 / 28.9 | 1316 | 19 | 0.866 | 5.30 | 6.24 | n/a | 218 | 4662 |
 
 How to read the table:
 
 - Rows cover sessions arriving after a 10 s warm-up, from tenants that stayed within their limits. In the 20x scenario the flooding tenant is excluded from the latency and completion columns (it is included in Jain's index). Clients that the scenario makes slow, and the 3% that cancel on purpose, are counted separately.
+- "Completed, first token within 5 s" is the share of offered sessions that completed in full and got their first token within 5 s of sending the request (queueing included). The objective is the same for both systems.
 - TTFT covers sessions that received a first token; completion latency covers sessions that completed. Both must be read next to the completion rate: a system that drops slow sessions shows better percentiles.
 - "Refused or failed before first token" adds 429/503 responses, queue timeouts, provider failures before any output, and client-side timeouts (15 s without a first token).
 - Jain's index is over per-tenant (completed sessions / entitled sessions), where entitled sessions are the tenant's arrivals capped each second at its provisioned rate.
@@ -130,35 +131,35 @@ How to read the table:
 
 During and after each fault (sessions arriving in that phase):
 
-| Fault | System | Phase | Completed in full | TTFT p50 / p95 (s) | Refused at admission | Failed before first token | Truncated or corrupt |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Provider A outage | service | during (30-55 s) | 81.0% | 2.08 / 3.07 | 647 | 174 | 0 |
-| Provider A outage | service | after (55-80 s) | 92.8% | 0.53 / 2.51 | 247 | 65 | 0 |
-| Provider A outage | baseline | during (30-55 s) | 99.8% | 1.26 / 9.11 | 0 | 10 | 0 |
-| Provider A outage | baseline | after (55-80 s) | 100.0% | 0.46 / 0.82 | 0 | 0 | 0 |
-| Provider A latency spike | service | during (30-55 s) | 54.1% | 2.67 / 4.94 | 1040 | 944 | 0 |
-| Provider A latency spike | service | after (55-80 s) | 95.1% | 0.51 / 2.36 | 199 | 11 | 0 |
-| Provider A latency spike | baseline | during (30-55 s) | 100.0% | 1.33 / 5.07 | 0 | 0 | 0 |
-| Provider A latency spike | baseline | after (55-80 s) | 100.0% | 0.48 / 0.99 | 0 | 0 | 0 |
-| Malformed streaming chunks | service | during (20-60 s) | 100.0% | 0.46 / 0.84 | 2 | 0 | 0 |
-| Malformed streaming chunks | service | after (60-80 s) | 100.0% | 0.46 / 0.83 | 0 | 0 | 0 |
-| Malformed streaming chunks | baseline | during (20-60 s) | 81.2% | 0.46 / 0.81 | 0 | 37 | 1267 |
-| Malformed streaming chunks | baseline | after (60-80 s) | 100.0% | 0.46 / 0.82 | 0 | 0 | 0 |
-| One tenant at 20x its share | service | during (25-55 s) | 100.0% | 0.47 / 0.83 | 0 | 0 | 0 |
-| One tenant at 20x its share | service | after (55-80 s) | 99.9% | 0.46 / 0.82 | 2 | 0 | 0 |
-| One tenant at 20x its share | baseline | during (25-55 s) | 92.8% | 2.64 / 11.22 | 0 | 339 | 0 |
-| One tenant at 20x its share | baseline | after (55-80 s) | 100.0% | 0.91 / 7.59 | 0 | 0 | 0 |
-| Both providers down | service | during (30-45 s) | 0.0% | n/a / n/a | 2326 | 240 | 0 |
-| Both providers down | service | after (45-80 s) | 99.7% | 0.46 / 0.89 | 20 | 0 | 0 |
-| Both providers down | baseline | during (30-45 s) | 83.9% | 9.43 / 14.44 | 0 | 414 | 0 |
-| Both providers down | baseline | after (45-80 s) | 100.0% | 0.51 / 1.99 | 0 | 0 | 0 |
+| Fault | System | Phase | Completed in full | Completed, first token within 5 s | TTFT p50 / p95 (s) | Refused at admission | Failed before first token | Truncated or corrupt |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Provider A outage | service | during (30-55 s) | 100.0% | 63.3% | 4.58 / 7.31 | 0 | 0 | 0 |
+| Provider A outage | service | after (55-80 s) | 100.0% | 99.6% | 0.53 / 3.51 | 2 | 0 | 0 |
+| Provider A outage | baseline | during (30-55 s) | 99.7% | 78.7% | 1.24 / 9.13 | 0 | 13 | 0 |
+| Provider A outage | baseline | after (55-80 s) | 100.0% | 100.0% | 0.45 / 0.82 | 0 | 0 | 0 |
+| Provider A latency spike | service | during (30-55 s) | 100.0% | 89.0% | 3.10 / 6.07 | 0 | 0 | 0 |
+| Provider A latency spike | service | after (55-80 s) | 100.0% | 99.6% | 0.51 / 2.72 | 2 | 0 | 0 |
+| Provider A latency spike | baseline | during (30-55 s) | 100.0% | 96.2% | 1.07 / 4.91 | 0 | 0 | 0 |
+| Provider A latency spike | baseline | after (55-80 s) | 100.0% | 100.0% | 0.47 / 0.93 | 0 | 0 | 0 |
+| Malformed streaming chunks | service | during (20-60 s) | 100.0% | 100.0% | 0.46 / 0.84 | 2 | 0 | 0 |
+| Malformed streaming chunks | service | after (60-80 s) | 100.0% | 100.0% | 0.46 / 0.82 | 0 | 0 | 0 |
+| Malformed streaming chunks | baseline | during (20-60 s) | 81.2% | 81.2% | 0.46 / 0.81 | 0 | 37 | 1267 |
+| Malformed streaming chunks | baseline | after (60-80 s) | 100.0% | 100.0% | 0.45 / 0.82 | 0 | 0 | 0 |
+| One tenant at 20x its share | service | during (25-55 s) | 100.0% | 100.0% | 0.46 / 0.81 | 0 | 0 | 0 |
+| One tenant at 20x its share | service | after (55-80 s) | 99.9% | 99.9% | 0.46 / 0.81 | 2 | 0 | 0 |
+| One tenant at 20x its share | baseline | during (25-55 s) | 96.0% | 72.5% | 1.93 / 11.57 | 0 | 191 | 0 |
+| One tenant at 20x its share | baseline | after (55-80 s) | 100.0% | 85.2% | 1.06 / 8.11 | 0 | 0 | 0 |
+| Both providers down | service | during (30-45 s) | 54.2% | 9.5% | 7.59 / 10.53 | 0 | 1175 | 0 |
+| Both providers down | service | after (45-80 s) | 100.0% | 99.3% | 0.54 / 3.90 | 2 | 0 | 0 |
+| Both providers down | baseline | during (30-45 s) | 83.6% | 10.5% | 9.44 / 14.39 | 0 | 420 | 0 |
+| Both providers down | baseline | after (45-80 s) | 100.0% | 99.8% | 0.51 / 1.99 | 0 | 0 | 0 |
 
 Slow-consumer scenario, the slow and stalled clients themselves:
 
 | System | Slow or stalled sessions | Outcome seen by the client | Sessions the server ended for not reading | Peak bytes buffered for clients (MB) | Peak RSS (MB) |
 | --- | ---: | --- | ---: | ---: | ---: |
-| service | 571 | client_gave_up 147, slow_ok 424 | 144 | 4.6 | 132 |
-| baseline | 571 | client_gave_up 154, slow_ok 417 | 0 | 176.4 | 214 |
+| service | 571 | client_gave_up 146, slow_ok 425 | 144 | 4.5 | 132 |
+| baseline | 571 | client_gave_up 148, slow_ok 423 | 0 | 180.5 | 254 |
 
 `slow_ok`: the slow reader received the whole stream. `client_gave_up`: the client closed after its 45 s hold time with the stream unfinished; a client that has stopped reading cannot observe that the server already ended its session, so the server-side count is listed separately. The combined-timeline scenario uses smaller slow-client streams (400 KB), which the socket buffers absorb without triggering termination.
 
@@ -169,32 +170,42 @@ Client cancellation, no-fault run: chunks the simulated providers generated for 
 | service | 390 | 325739 |
 | baseline | 390 | 333968 |
 
-Measurement health: worst event-loop lag observed in the server was 0.553 s (service) and 0.466 s (baseline); the worst load-generator shard launched its p99 session 4.8 ms late; 19 of the once-a-second metric scrapes timed out across all runs.
+Measurement health: worst event-loop lag observed in the server was 0.302 s (service) and 0.401 s (baseline); the worst load-generator shard launched its p99 session 2.5 ms late; 13 of the once-a-second metric scrapes timed out across all runs.
 <!-- results:end -->
 
 ### What the results show
 
 <!-- findings:start -->
-- **No fault (control).** Completed in full: service 100.0%, baseline 100.0%. TTFT p95: 0.88 s against 0.82 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 0. Provider calls per session: 1.00 against 1.00. Jain's index: 1.000 against 1.000. Peak open streams: 1406 against 1316; peak RSS 94 MB against 96 MB. Recovery: n/a against n/a.
-- **Provider A outage.** Completed in full: service 90.6%, baseline 92.0%. TTFT p95: 2.73 s against 5.27 s. Truncated or corrupt streams: 0 against 950. Refused or failed before first token: 1133 against 10. Provider calls per session: 1.11 against 1.84. Jain's index: 0.999 against 0.999. Peak open streams: 1534 against 2157; peak RSS 88 MB against 129 MB. Recovery: 8 s against 0 s.
-- **Provider A latency spike.** Completed in full: service 81.8%, baseline 100.0%. TTFT p95: 3.89 s against 4.49 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2194 against 0. Provider calls per session: 1.15 against 2.35. Jain's index: 0.999 against 1.000. Peak open streams: 2435 against 2977; peak RSS 128 MB against 161 MB. Recovery: 6 s against 2 s.
-- **Malformed streaming chunks.** Completed in full: service 100.0%, baseline 88.0%. TTFT p95: 0.84 s against 0.82 s. Truncated or corrupt streams: 0 against 1410. Refused or failed before first token: 2 against 37. Provider calls per session: 1.11 against 1.00. Jain's index: 1.000 against 0.999. Peak open streams: 1386 against 1255; peak RSS 93 MB against 94 MB. Recovery: 0 s against 0 s.
-- **One tenant at 20x its share.** Completed in full: service 100.0%, baseline 96.9%. TTFT p95: 0.83 s against 9.29 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 339. Provider calls per session: 1.00 against 16.66. Jain's index: 1.000 against 0.517. Peak open streams: 1674 against 6135; peak RSS 93 MB against 226 MB. Recovery: 2 s against 14 s.
-- **Slow-consumer clients.** Completed in full: service 100.0%, baseline 100.0%. TTFT p95: 0.83 s against 0.87 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 0. Provider calls per session: 1.00 against 1.02. Jain's index: 1.000 against 1.000. Peak open streams: 1792 against 1885; peak RSS 132 MB against 214 MB. Recovery: n/a against n/a.
-- **Both providers down.** Completed in full: service 69.9%, baseline 87.9%. TTFT p95: 0.86 s against 13.14 s. Truncated or corrupt streams: 947 against 947. Refused or failed before first token: 2681 against 509. Provider calls per session: 1.06 against 5.87. Jain's index: 0.999 against 0.999. Peak open streams: 1458 against 2991; peak RSS 98 MB against 171 MB. Recovery: 2 s against 8 s.
-- **All faults in sequence.** Completed in full: service 89.2%, baseline 94.4%. TTFT p95: 2.90 s against 4.88 s. Truncated or corrupt streams: 0 against 1305. Refused or failed before first token: 2556 against 14. Provider calls per session: 1.14 against 6.33. Jain's index: 1.000 against 0.863. Peak open streams: 2457 against 4552; peak RSS 112 MB against 220 MB. Recovery: n/a against n/a.
+- **No fault (control).** Completed in full: service 100.0%, baseline 100.0%. Completed with first token within the objective: 100.0% against 100.0%. TTFT p95: 0.84 s against 0.82 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 0. Provider calls per session: 1.00 against 1.00. Jain's index: 1.000 against 1.000. Peak open streams: 1316 against 1321; peak RSS 91 MB against 96 MB. Recovery: n/a against n/a.
+- **Provider A outage.** Completed in full: service 100.0%, baseline 92.0%. Completed with first token within the objective: 86.7% against 84.5%. TTFT p95: 6.45 s against 5.26 s. Truncated or corrupt streams: 0 against 946. Refused or failed before first token: 2 against 13. Provider calls per session: 1.11 against 1.85. Jain's index: 1.000 against 0.999. Peak open streams: 2485 against 2139; peak RSS 136 MB against 131 MB. Recovery: 8 s against 0 s.
+- **Provider A latency spike.** Completed in full: service 100.0%, baseline 100.0%. Completed with first token within the objective: 95.9% against 98.6%. TTFT p95: 4.83 s against 4.12 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 0. Provider calls per session: 1.03 against 1.67. Jain's index: 1.000 against 1.000. Peak open streams: 3006 against 2891; peak RSS 140 MB against 160 MB. Recovery: 7 s against 1 s.
+- **Malformed streaming chunks.** Completed in full: service 100.0%, baseline 88.0%. Completed with first token within the objective: 100.0% against 88.0%. TTFT p95: 0.83 s against 0.82 s. Truncated or corrupt streams: 0 against 1410. Refused or failed before first token: 2 against 37. Provider calls per session: 1.11 against 1.00. Jain's index: 1.000 against 0.999. Peak open streams: 1380 against 1254; peak RSS 94 MB against 94 MB. Recovery: 0 s against 0 s.
+- **One tenant at 20x its share.** Completed in full: service 100.0%, baseline 98.3%. Completed with first token within the objective: 100.0% against 82.8%. TTFT p95: 0.81 s against 9.40 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 191. Provider calls per session: 1.00 against 21.44. Jain's index: 1.000 against 0.507. Peak open streams: 1683 against 5821; peak RSS 93 MB against 236 MB. Recovery: 0 s against 15 s.
+- **Slow-consumer clients.** Completed in full: service 100.0%, baseline 100.0%. Completed with first token within the objective: 100.0% against 100.0%. TTFT p95: 0.83 s against 0.83 s. Truncated or corrupt streams: 0 against 0. Refused or failed before first token: 2 against 0. Provider calls per session: 1.00 against 1.01. Jain's index: 1.000 against 1.000. Peak open streams: 1784 against 1802; peak RSS 132 MB against 254 MB. Recovery: n/a against n/a.
+- **Both providers down.** Completed in full: service 89.4%, baseline 87.9%. Completed with first token within the objective: 79.6% against 72.2%. TTFT p95: 8.51 s against 13.09 s. Truncated or corrupt streams: 0 against 947. Refused or failed before first token: 1273 against 516. Provider calls per session: 1.13 against 5.87. Jain's index: 0.999 against 0.999. Peak open streams: 3089 against 2996; peak RSS 156 MB against 170 MB. Recovery: 11 s against 8 s.
+- **All faults in sequence.** Completed in full: service 100.0%, baseline 94.4%. Completed with first token within the objective: 96.9% against 89.8%. TTFT p95: 4.63 s against 4.98 s. Truncated or corrupt streams: 0 against 1316. Refused or failed before first token: 2 against 19. Provider calls per session: 1.08 against 6.24. Jain's index: 1.000 against 0.866. Peak open streams: 2928 against 4662; peak RSS 147 MB against 218 MB. Recovery: n/a against n/a.
 <!-- findings:end -->
 
 Reading these lines (values above are generated from `bench/results/results.json`; the statements below are interpretation):
 
-- **The baseline completes more sessions than the service in the provider A outage, the latency spike and the both-providers-down runs.** The service refuses or sheds what the remaining capacity cannot carry and tells the client when to retry; the baseline admits everything and lets sessions wait or retry without limit. The baseline's higher completion rate comes with longer time to first token, more provider calls per session, more open streams and, in the outage and both-down runs, streams cut off part-way. The service truncated no stream in the single-provider faults because it resumes them on provider B.
-- **The latency spike is the service's weakest result.** Provider A was slow but still answering. The breaker treats slow first chunks as failures, opens, and the service then sheds the load provider B cannot take, while the baseline simply waits for A and completes everything. A breaker that reduced traffic to a slow provider gradually instead of opening would do better here; that is not implemented.
+- **Sessions completed.** In every scenario the service completes at least as many sessions as the baseline. It refuses a session only when a tenant is over its limit or the queue bound or queue deadline is reached; it does not truncate a stream in any run, because interrupted streams are resumed on the other provider or held until one returns.
+- **Where the baseline is still better.**
+  - *Latency spike, first token within the objective and TTFT percentiles.* Both systems complete everything; the baseline has more sessions inside the objective. For the first seconds of the spike the service has not yet classified provider A as slow: calls time out at 4 s and move to provider B, B fills, and later sessions queue. The baseline has no bulkheads and no queue, uses both providers up to their hard limits at once, and pays for it in provider calls per session.
+  - *Provider A outage, TTFT p95.* The service resumes every interrupted stream on provider B, so new arrivals queue behind them (first in, first out) and many wait longer than the objective. The baseline drops the interrupted streams, which frees B for new arrivals. The service still has the higher share completed within the objective, because the dropped streams count against the baseline.
+  - *Worst-tenant TTFT p95* in the outage, latency-spike and combined runs, for the same queueing reason; and peak memory in the outage run, where the service keeps more streams open.
+  - *Recovery time* after the outage, the latency spike and the both-down run. The criterion requires TTFT p95 back within 1.5 times its pre-fault value. The service is still draining its queue for some seconds after the fault ends; the baseline has no queue to drain.
+  - *No fault:* the two are within noise of each other; the service's scheduler adds no measurable latency and no benefit when nothing is wrong.
 - **Malformed chunks:** the service validates each frame and resumes the stream elsewhere; the baseline forwards corrupt frames or drops the stream.
-- **One tenant at 20x:** the service rate-limits the flooding tenant only; in the baseline the flood exhausts provider capacity, retries multiply, and every other tenant's latency and completion rate suffer.
+- **One tenant at 20x:** the service rate-limits the flooding tenant only; in the baseline the flood exhausts provider capacity, retries multiply, and every other tenant's latency suffers.
 - **Slow consumers:** latency and completion for other clients are the same in both systems on this machine. The difference is memory: the service bounds what it buffers per client and ends sessions that do not read; the baseline buffers whole responses.
-- **Both providers down:** streams in flight are lost in both systems. The service answers new requests with 503 at once for the duration; the baseline holds them open while it retries.
+- **Both providers down:** neither system can produce tokens during the outage. The service holds streams in flight and resumes them when a provider returns, and serves queued sessions that are still inside the 10 s queue deadline; sessions that arrived early in the outage time out in the queue. The baseline cuts the streams in flight and keeps every new client waiting on retries.
 
-Configuration note: bulkhead sizes, failover headroom, queue length and queue deadline were adjusted once after a first trial run of the benchmark and then left fixed for the recorded runs. The slow-consumer scenario was rerun once with larger streams, because with the first size (400 KB) the socket buffers absorbed the unread data and neither system behaved differently.
+Design history and configuration, stated because they affect the numbers:
+
+- A first recorded version of this service shed load aggressively (2 s queue deadline, 503 whenever every breaker was open, breaker opening on slow calls) and completed fewer sessions than the baseline in the outage, latency-spike, both-down and combined runs. The design was then changed: slow providers are degraded instead of opened, queued and in-flight sessions are held for a bounded time, and a call that is slow and then times out is counted once by the breaker. The baseline, the workload and the faults were not changed. All figures here are from one full rerun after that change.
+- Values chosen or tuned for the service: TTFT objective 5 s; queue bound 2000 sessions; queue deadline 10 s (2 x objective); hold time for sessions in flight 20 s (4 x objective); inter-chunk timeout 10 s (was 3 s); timeouts x3 for a degraded provider; attempts per session 6 (was 4); breaker open interval 2 s doubling to 5 s (was 5 s to 15 s); bulkheads 1450 and 1120 streams with 25 failover headroom against simulated hard capacities of 1500 and 1150 (were 1400 and 1100 with 50); per-tenant queue allowance raised to the tenant's rate times the queue deadline. The 20 s hold is longer than the 15 s both-down fault in the benchmark; with a shorter hold or a longer outage the streams in flight would be truncated.
+- The slow-consumer scenario uses 2.4 MB streams because with 400 KB the socket buffers absorbed the unread data and neither system behaved differently.
+- Each scenario was run once per system; there are no repeat runs or variance estimates. Differences of a point or two between the systems should not be read as significant.
 
 ## Bedrock results
 
@@ -210,7 +221,7 @@ AWS_PROFILE=<profile> ./bench/run_bedrock.sh
 **Real model calls: Amazon Bedrock Converse stream, us-west-2, 2026-12-08. 20 requests, not a load test.** Each request went through the full service path (HTTP, admission, scheduler, router, `BedrockClient`) at concurrency 2 with `max_tokens=160`. TTFT is measured at the HTTP client.
 
 | Case | Primary > fallback | Served by | Requests | Completed | TTFT min (s) | TTFT p50 (s) | TTFT max (s) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | configured | `us.anthropic.claude-sonnet-4-6` > `us.anthropic.claude-haiku-4-5-20251001-v1:0` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | 9 | 9 | 1.98 | 2.59 | 3.89 |
 | configured | `us.anthropic.claude-sonnet-4-6` > `us.anthropic.claude-haiku-4-5-20251001-v1:0` | `us.anthropic.claude-sonnet-4-6` | 1 | 1 | 0.80 | 0.80 | 0.80 |
 | fallback_as_primary | `us.anthropic.claude-haiku-4-5-20251001-v1:0` > `us.amazon.nova-lite-v1:0` | `us.amazon.nova-lite-v1:0` | 2 | 2 | 2.83 | 2.83 | 2.93 |
@@ -241,12 +252,15 @@ What in the repository corresponds to each: fallbacks and resiliency are the rou
 
 ## Engineering trade-offs
 
-- **Shed versus wait.** When provider A is down, provider B cannot carry all the traffic. The service queues briefly and then refuses the excess with a retry hint; the baseline lets every session wait. Refusing lowers the completion rate during the fault and keeps time to first token bounded for sessions that are admitted. Whether that is the right trade depends on the client: an interactive user is better served by a fast refusal than by a long wait, a batch job is not.
-- **Queue length.** Under sustained overload a queue adds latency without adding throughput. The queue is therefore short (bounded in entries and in waiting time) and exists to absorb bursts and the moments after a breaker opens, not to hide overload.
+- **Wait versus shed.** An earlier version of this service refused work as soon as capacity dropped (queue deadline 2 s, 503 whenever every breaker was open) and completed fewer sessions than the naive baseline under provider faults. The current version queues up to 2000 sessions for up to 10 s (twice the 5 s time-to-first-token objective) and holds sessions through a short outage. That completes more sessions, and the price is visible in the "first token within 5 s" column: a session served from the back of a long queue completes but misses the objective. A client that would rather be refused early than wait has no way to say so; a per-request deadline header would be the next step.
+- **First-in first-out queue.** Under a backlog, FIFO gives every session about the same, growing wait, so once the wait passes the objective almost all queued sessions miss it together. Serving the newest first would keep more sessions inside the objective and let the oldest time out. FIFO was chosen because it maximises sessions completed; it is the worse choice for the share completed within the objective.
+- **Resuming streams costs capacity.** When provider A fails, the service resumes every interrupted stream on provider B. Those resumed streams occupy B while new arrivals queue. The baseline drops the interrupted streams, which frees capacity for new arrivals and makes their time to first token look better.
+- **Degraded instead of open for a slow provider.** A provider that answers slowly keeps taking traffic the other provider cannot, with longer timeouts. Sessions sent there are slow. The alternative (opening the breaker) refuses them instead. A provider that is slow because it is about to fail gets more traffic for longer than it would with a breaker that opens.
+- **Holding sessions holds resources.** A held session keeps its connection, its run slot and its place in a tenant's concurrency limit for up to 20 s. In a long outage that is capacity spent on sessions that will fail anyway; the hold time bounds it.
 - **Bulkheads below provider capacity.** Each provider is limited to somewhat less than its real capacity so that sessions resuming after a failure find room. That headroom is capacity the service does not use in normal operation.
 - **Failover is exempt from the retry budget.** A retry on a different provider puts no load on the one that failed, so it is bounded by the other provider's bulkhead and the per-session attempt limit instead. The cost is that an outage of the primary sends a burst of resumed streams to the secondary at once.
-- **Breaker detection time.** The breaker needs errors to reach half of a 10 s window. A healthy, busy provider has many successes in that window, so detection of a sudden total outage takes on the order of a second, during which new sessions pay one failed attempt each. A shorter window detects faster and trips more easily on noise.
-- **Slow-call detection needs a threshold.** A latency increase below the slow threshold never trips the breaker. The threshold is static configuration, not learned from the provider's history.
+- **Breaker detection time.** The breaker needs errors or slow calls to reach half of a 10 s window. A busy, healthy provider has many good calls in that window, so a latency spike is recognised only after several seconds, during which calls still time out at the normal 4 s and fail over. A shorter window detects faster and trips more easily on noise.
+- **Slow-call detection needs a threshold.** A latency increase below the slow threshold never changes the breaker state. The threshold is static configuration, not learned from the provider's history.
 - **Bounded buffers end slow clients.** A client that does not read is paced and then disconnected, which protects memory and provider slots and drops that client's stream. The baseline never drops such a client and pays in memory instead.
 - **Resume relies on the provider.** Mid-stream failover is exact for the simulated providers because their output is a function of session and index. A real model cannot be resumed at an index: `BedrockClient` sends the text delivered so far and asks for a continuation, which is plausible text but not the text the first model would have produced.
 - **Fairness is per session.** Limits and weights count sessions, not tokens or provider seconds.
@@ -256,7 +270,7 @@ What in the repository corresponds to each: fallbacks and resiliency are the rou
 ## Limitations and what was not verified
 
 - All load results use simulated providers. The simulation's capacity and latency parameters are choices, and the comparison depends on them, in particular on provider B having less capacity than normal load needs.
-- One machine, one server process, localhost networking. The machine was shared with other workloads during the recorded runs, which adds noise; the results section states the event-loop lag that was observed.
+- One machine, one server process, localhost networking, one run per scenario and system. Other processes were running on the machine; the results section states the event-loop lag that was observed.
 - Docker files are unbuilt and untested.
 - The Bedrock path was exercised only by the small check above, never under load.
 - `doc/architecture.excalidraw` was generated by `doc/make_architecture.py` and rendered to `doc/architecture.svg`, which was inspected; the file was not opened in the interactive Excalidraw editor.

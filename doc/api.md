@@ -44,14 +44,14 @@ curl -N -X POST http://localhost:8000/v1/sessions \
 
 | Status | `error.code` | When | Headers |
 | --- | --- | --- | --- |
-| 200 | | Admitted (possibly queued). Body is `text/event-stream`. | |
+| 200 | | Admitted (possibly queued, also when no provider is available at the moment). Body is `text/event-stream`. | |
 | 400 | `missing_tenant` | No `X-Tenant-Id` header. | |
 | 404 | `unknown_tenant` | Tenant is not configured. Main service only. | |
 | 422 | | Body failed validation. | |
 | 429 | `rate_limited` | Tenant exceeded its token-bucket rate. | `Retry-After` |
 | 429 | `tenant_queue_full` | Tenant is at its concurrency limit and its queue allowance is used up. | `Retry-After` |
 | 503 | `queue_full` | The global queue is full. | `Retry-After` |
-| 503 | `providers_unavailable` | Every provider's circuit breaker is open. No provider call is made. | `Retry-After` (time until the next probe) |
+| 503 | `providers_unavailable` | Every provider's circuit breaker is open and the queue is full. No provider call is made. | `Retry-After` (time until the next probe) |
 
 The baseline never returns 404, 429 or 503: it admits everything.
 
@@ -64,6 +64,7 @@ Each event is `event: <name>\ndata: <json>\n\n`.
 | `queued` | `{"position_hint": 12}` | Sent at once if the session has to wait for a run slot. Main service only. |
 | `meta` | `{"session_id": "...", "provider": "provider-a", "queue_wait_ms": 0.0}` | Sent once, just before the first `token`. |
 | `token` | `{"i": 0, "text": "..."}` | One chunk of output. `i` starts at 0 and increases by exactly 1; the service never emits a gap or a duplicate, also across a failover. |
+| `waiting` | `{"reason": "no_provider_available", "chunks_sent": 7, "waited_s": 5.0}` | Sent every 5 s while the session is held because no provider can take it (all breakers open, or all bulkheads full). The stream is alive; tokens follow if a provider returns in time. Main service only. |
 | `failover` | `{"from": "provider-a", "to": "provider-b", "resumed_at": 7}` | The stream continues on another attempt. The next `token` has `i == resumed_at`. `from` and `to` are equal for a same-provider retry. Main service only. |
 | `done` | `{"chunks": 24, "providers": ["provider-a"], "attempts": 1}` | Terminal: the stream is complete and `chunks` tokens were sent. |
 | `error` | `{"code": "...", "message": "...", "truncated": true, "chunks_sent": 7, "retry_after_s": 5.0}` | Terminal: the stream ends without `done`. `truncated` is true if any `token` was sent. |
@@ -72,9 +73,9 @@ Each event is `event: <name>\ndata: <json>\n\n`.
 
 | Code | Meaning |
 | --- | --- |
-| `queue_timeout` | No run slot within `max_queue_wait_s` (2 s by default). No provider call was made; retry later. |
-| `providers_unavailable` | No provider could take or continue the session within the failover wait. |
-| `provider_error` | Attempts were exhausted (`max_attempts`, 4 by default) or the provider returned a non-retryable error. |
+| `queue_timeout` | No run slot within `max_queue_wait_s` (10 s by default, twice the 5 s time-to-first-token objective). No provider call was made; retry later. |
+| `providers_unavailable` | No provider could take or continue the session within the hold time: what is left of the queue deadline before the first token, `provider_wait_s` (20 s by default) in total once tokens have been sent. |
+| `provider_error` | Attempts were exhausted (`max_attempts`, 6 by default; failed half-open probes are not counted) or the provider returned a non-retryable error. |
 | `session_deadline` | The session exceeded `max_session_s` (120 s by default). |
 
 A stream always ends with exactly one of `done` or `error`, except when the service terminates a client that is not reading (`slow_consumer`): that connection is closed without a terminal event, because the client would not receive it.
@@ -87,15 +88,15 @@ Current state. Main service example:
 
 ```json
 {
-  "mode": "protected", "running": 1042, "queued": 0, "capacity": 2500, "degraded": false,
+  "mode": "protected", "running": 1042, "queued": 0, "capacity": 2570, "degraded": false,
   "providers": [
-    {"name": "provider-a", "kind": "scripted model (deterministic simulation)", "breaker": "closed", "inflight": 1042, "limit": 1400},
-    {"name": "provider-b", "kind": "scripted model (deterministic simulation)", "breaker": "closed", "inflight": 0, "limit": 1100}
+    {"name": "provider-a", "kind": "scripted model (deterministic simulation)", "breaker": "closed", "inflight": 1042, "limit": 1450},
+    {"name": "provider-b", "kind": "scripted model (deterministic simulation)", "breaker": "closed", "inflight": 0, "limit": 1120}
   ]
 }
 ```
 
-`breaker` is `closed`, `half_open` or `open` (`none` in the baseline). `degraded` is true when any breaker is not closed. `capacity` is the number of sessions the scheduler may run now.
+`breaker` is `closed`, `degraded` (slow but answering: used after the other providers), `half_open` or `open` (`none` in the baseline). `degraded` is true when any breaker is not closed. `capacity` is the number of sessions the scheduler may run now.
 
 ## GET /v1/tenants
 
@@ -103,7 +104,7 @@ Configured limits and live counts per tenant (empty list in the baseline).
 
 ```json
 {"tenants": [{"tenant_id": "tenant-01", "rate_limit_rps": 68.36, "burst": 136.72, "max_concurrency": 547,
-              "max_queued": 137, "weight": 68.36, "running": 250, "queued": 0}]}
+              "max_queued": 684, "weight": 68.36, "running": 250, "queued": 0}]}
 ```
 
 ## GET /healthz
@@ -112,7 +113,7 @@ Liveness. Always `200 {"status": "ok"}` while the process runs.
 
 ## GET /readyz
 
-Readiness. `200 {"status": "ready"}` when at least one provider can take traffic; `503` with `error.code = "providers_unavailable"` when every breaker is open. The baseline always answers 200.
+Readiness. `200 {"status": "ready"}` when at least one provider can take traffic; `503` with `error.code = "providers_unavailable"` when every breaker is open (sessions already admitted or queued are still held and served if a provider returns in time). The baseline always answers 200.
 
 ## GET /metrics
 
@@ -131,7 +132,8 @@ Prometheus text exposition format 0.0.4 (`Content-Type: text/plain; version=0.0.
 | `agent_failovers_total` | counter | `from`, `to`, `phase` | Streams continued on a new attempt; `phase` is `before_first_chunk` or `mid_stream`. |
 | `agent_malformed_chunks_total` | counter | `provider` | Provider frames that failed validation. |
 | `agent_breaker_transitions_total` | counter | `provider`, `to` | Breaker state changes. |
-| `agent_breaker_state` | gauge | `provider` | 0 closed, 1 half-open, 2 open. |
+| `agent_breaker_state` | gauge | `provider` | 0 closed, 1 half-open, 2 open, 3 degraded. |
+| `agent_waiting_events_total` | counter | | `waiting` events sent to sessions held for a provider. |
 | `agent_sessions_inflight` | gauge | | Sessions holding a run slot. |
 | `agent_open_streams` | gauge | | HTTP response streams open. |
 | `agent_queue_depth` | gauge | | Sessions waiting for a run slot. |
@@ -180,7 +182,7 @@ The static report UI (`ui/`), when the directory is present.
 | `SERVICE_MODE` | `protected` | `protected` (main service) or `baseline`. |
 | `PROVIDERS` | `scripted` | `scripted` (two simulated providers) or `bedrock` (two Bedrock models). |
 | `TENANTS_FILE` | unset | JSON file with a `tenants` list; three demo tenants if unset. |
-| `PROVIDER_A_LIMIT`, `PROVIDER_B_LIMIT` | 1400, 1100 (scripted); 16, 16 (bedrock) | Bulkhead: streams per provider for newly dispatched sessions. |
+| `PROVIDER_A_LIMIT`, `PROVIDER_B_LIMIT` | 1450, 1120 (scripted); 16, 16 (bedrock) | Bulkhead: streams per provider for newly dispatched sessions. |
 | `PROVIDER_A_CAPACITY`, `PROVIDER_B_CAPACITY` | 1500, 1150 | Simulated providers only: concurrent streams before they answer 429. |
 | `BEDROCK_MODEL_ID` | `us.anthropic.claude-sonnet-4-6` | Primary Bedrock model. |
 | `BEDROCK_FALLBACK_MODEL_ID` | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Secondary Bedrock model. |

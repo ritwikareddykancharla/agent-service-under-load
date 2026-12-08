@@ -32,7 +32,7 @@ ROOT = BENCH.parent
 sys.path.insert(0, str(BENCH))
 sys.path.insert(0, str(ROOT / "src"))
 
-from analyze import analyze  # noqa: E402
+from analyze import TTFT_OBJECTIVE_S, analyze  # noqa: E402
 
 from agent_service.config import ServiceConfig  # noqa: E402
 
@@ -222,9 +222,10 @@ def write_summary(doc: dict, shards: int) -> None:
         "generated_unix": round(time.time()),
         "workload": tenants_doc["meta"],
         "service_config": ServiceConfig().as_dict(),
+        "ttft_objective_s": TTFT_OBJECTIVE_S,
         "providers": {
-            "provider-a": {"role": "primary", "ttft_median_s": 0.45, "gap_median_s": 0.22, "hard_capacity": 1500, "bulkhead": 1400},
-            "provider-b": {"role": "secondary", "ttft_median_s": 0.70, "gap_median_s": 0.28, "hard_capacity": 1150, "bulkhead": 1100, "failover_headroom": 50},
+            "provider-a": {"role": "primary", "ttft_median_s": 0.45, "gap_median_s": 0.22, "hard_capacity": 1500, "bulkhead": 1450, "failover_headroom": 25},
+            "provider-b": {"role": "secondary", "ttft_median_s": 0.70, "gap_median_s": 0.28, "hard_capacity": 1150, "bulkhead": 1120, "failover_headroom": 25},
         },
         "load_generator_shards": shards,
         "runs": runs,

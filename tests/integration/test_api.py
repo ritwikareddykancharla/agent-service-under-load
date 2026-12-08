@@ -108,24 +108,22 @@ async def test_breaker_opens_then_recovers_after_outage_ends() -> None:
     assert 'agent_breaker_transitions_total{provider="provider-a",to="closed"} 1' in metrics
 
 
-async def test_latency_spike_trips_breaker_and_moves_traffic() -> None:
-    service = protected(time_scale=0.05)
+async def test_latency_spike_degrades_the_provider_and_nothing_is_refused() -> None:
+    service = protected(time_scale=0.05, limits={"provider-a": 64, "provider-b": 4})
     async with in_process(service) as http:
-        await http.post("/admin/faults", json={"provider-a": {"latency_multiplier": 40.0}})
-        await asyncio.gather(*[http.post(**post(max_tokens=8)) for _ in range(8)])
-        # The breaker opened on slow first chunks (it may already be probing again by now).
-        assert service.m.breaker_transitions.values[("provider-a", "open")] >= 1
-        assert service.providers[0].breaker.state != "closed"
-        state_before = service.providers[0].breaker.state
-        resp = await http.post(**post(max_tokens=8))
-    events = parse_sse(resp.text)
-    assert events[-1][0] == "done"
-    if state_before == "open":
-        # An open breaker admits nothing: the session must have been served by provider B.
-        assert events[0][1]["provider"] == "provider-b"
-    else:
-        # Half-open: this session may be one of the probes sent to provider A.
-        assert state_before == "half_open"
+        await http.post("/admin/faults", json={"provider-a": {"latency_multiplier": 14.0}})
+        warm = await asyncio.gather(*[http.post(**post(max_tokens=8)) for _ in range(8)])
+        assert all("event: done" in r.text for r in warm)
+        assert service.providers[0].breaker.state == "degraded"
+        assert service.m.breaker_transitions.values.get(("provider-a", "open"), 0) == 0
+        status = (await http.get("/v1/status")).json()
+        assert status["degraded"] is True and service.router.capacity() == 68
+        # More sessions than provider B has room for: the rest spill to slow provider A.
+        burst = await asyncio.gather(*[http.post(**post(max_tokens=8)) for _ in range(12)])
+    served = [parse_sse(r.text) for r in burst]
+    assert all(r.status_code == 200 for r in burst) and all(e[-1][0] == "done" for e in served)
+    by_provider = [e[-1][1]["providers"][-1] for e in served]
+    assert by_provider.count("provider-b") >= 1 and by_provider.count("provider-a") >= 1
     assert service.m.slow_calls.values[("provider-a",)] >= 5
 
 
@@ -141,31 +139,54 @@ async def test_malformed_chunks_never_reach_the_client() -> None:
     assert service.m.malformed.total() > 0
 
 
-async def test_both_providers_down_degrades_to_fast_503_and_recovers() -> None:
-    service = protected()
+async def test_both_providers_down_holds_queued_sessions_and_serves_them_on_recovery() -> None:
+    service = protected(max_queue=4, max_queue_wait_s=3.0, provider_wait_s=3.0, heartbeat_s=0.1)
     async with in_process(service) as http:
         down = {"outage": True, "hang_fraction": 0.0}
         await http.post("/admin/faults", json={"provider-a": down, "provider-b": down})
-        first = [await http.post(**post(max_tokens=8)) for _ in range(8)]
-        for resp in first:
-            if resp.status_code == 200:  # admitted before the breakers opened: explicit error event
-                name, data = parse_sse(resp.text)[-1]
-                assert name == "error" and data["truncated"] is False
+        first = [await http.post(**post(max_tokens=8)) for _ in range(8)]  # trips both breakers
+        assert all(r.status_code == 200 for r in first)
+        assert service.router.capacity() == 0
+        assert (await http.get("/readyz")).status_code == 503
+        assert (await http.get("/healthz")).status_code == 200
         calls = sum(c.calls for c in service.clients)
-        rejected = await http.post(**post(max_tokens=8))
+
+        # Up to the queue bound, sessions are admitted and held, not refused.
+        held = [asyncio.create_task(http.post(**post(max_tokens=8))) for _ in range(4)]
+        await asyncio.sleep(0.05)
+        assert service.scheduler.queued == 4
+        rejected = await http.post(**post(max_tokens=8))  # the queue is full: refuse at once
         assert rejected.status_code == 503
         assert rejected.json()["error"]["code"] == "providers_unavailable"
         assert int(rejected.headers["retry-after"]) >= 1
-        assert sum(c.calls for c in service.clients) == calls  # no provider call was made
-        assert (await http.get("/readyz")).status_code == 503
-        assert (await http.get("/healthz")).status_code == 200
 
         up = {"outage": False}
         await http.post("/admin/faults", json={"provider-a": up, "provider-b": up})
-        await asyncio.sleep(0.7)
+        responses = await asyncio.gather(*held)
+        for resp in responses:
+            events = parse_sse(resp.text)
+            assert events[0][0] == "queued" and events[-1][0] == "done"
+        assert sum(c.calls for c in service.clients) > calls
         assert (await http.get("/readyz")).status_code == 200
-        ok = [await http.post(**post(max_tokens=8)) for _ in range(6)]
-        assert all("event: done" in r.text for r in ok)
+
+
+async def test_sessions_in_flight_survive_an_outage_of_both_providers() -> None:
+    service = protected(time_scale=0.2, provider_wait_s=5.0, heartbeat_s=0.1)
+    async with in_process(service) as http:
+        streams = [asyncio.create_task(http.post(**post(max_tokens=64))) for _ in range(6)]
+        await asyncio.sleep(0.4)  # first chunks are out
+        down = {"outage": True, "hang_fraction": 0.0}
+        await http.post("/admin/faults", json={"provider-a": down, "provider-b": down})
+        await asyncio.sleep(0.8)
+        up = {"outage": False}
+        await http.post("/admin/faults", json={"provider-a": up, "provider-b": up})
+        all_events = [parse_sse(resp.text) for resp in await asyncio.gather(*streams)]
+    for events in all_events:
+        assert events[-1][0] == "done", events[-1]
+        assert [d["i"] for n, d in events if n == "token"] == list(range(8))  # no gap, no duplicate
+    interrupted = [e for e in all_events if any(n == "failover" for n, _ in e)]
+    assert interrupted  # the outage did cut streams part-way
+    assert any(n == "waiting" for e in interrupted for n, _ in e)  # and they were held, then resumed
 
 
 async def test_queue_timeout_sheds_with_explicit_event() -> None:

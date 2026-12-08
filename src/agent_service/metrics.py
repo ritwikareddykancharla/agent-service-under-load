@@ -107,6 +107,7 @@ class Metrics:
         self.slow_calls = c("agent_provider_slow_calls_total", "Provider calls whose first chunk was late.", ("provider",))
         self.started = c("agent_sessions_started_total", "Sessions that made at least one provider call.")
         self.calls = c("agent_provider_calls_total", "Provider calls started, by provider.", ("provider",))
+        self.held = c("agent_waiting_events_total", "Waiting events sent to sessions held for a provider.")
         self.retries = c("agent_retries_total", "Extra provider calls, by kind (failover, same_provider).", ("kind",))
         self.retry_budget_exhausted = c("agent_retry_budget_exhausted_total", "Retries denied by the retry budget.")
         self.failovers = c("agent_failovers_total", "Streams moved to another provider.", ("from", "to", "phase"))

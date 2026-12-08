@@ -35,9 +35,9 @@ d.arrow([(1220, 455), (1400, 455)], start="router", end="pa", label="stream", la
 
 # upper row
 d.box("metrics", 270, 250, 190, 90, "GET /metrics\nPrometheus text", size=15)
-d.box("reject", 505, 250, 220, 90, "429 or 503 + Retry-After\nover limit, queue full,\nno provider available",
+d.box("reject", 505, 250, 220, 90, "429 or 503 + Retry-After\nover tenant limit,\nor queue bound reached",
       bg=BG_YELLOW, stroke=STROKE_YELLOW, size=15)
-d.box("breaker", 1020, 250, 200, 90, "Circuit breakers\nrolling error rate\nand slow-call rate", bg=BG_BLUE,
+d.box("breaker", 1020, 250, 200, 90, "Circuit breakers\nerrors: open\nslow calls: degraded", bg=BG_BLUE,
       stroke=STROKE_BLUE, size=15)
 d.arrow([(365, 430), (365, 340)], start="http", end="metrics", label="scrape", label_at=(377, 376))
 d.arrow([(615, 430), (615, 340)], start="adm", end="reject", label="refused", label_at=(627, 376))
@@ -51,12 +51,12 @@ d.arrow([(1020, 690), (365, 690), (365, 530)], start="buffer", end="http", label
 
 # failure and recovery
 d.arrow([(1220, 505), (1300, 505), (1300, 635), (1400, 635)], start="router", end="pb", color=RED, dashed=True,
-        label="A fails mid-stream:\nresume on B at the\nnext chunk index", label_at=(1312, 512))
+        label="A fails or is slow:\nresume or prefer B,\nspill to A if B is full", label_at=(1312, 512))
 d.arrow([(1020, 295), (865, 295), (865, 430)], start="breaker", end="sched", color=RED, dashed=True,
-        label="open: capacity drops,\nqueue, then shed", label_at=(790, 246))
+        label="open: capacity drops,\nsessions queue", label_at=(790, 246))
 d.arrow([(1220, 295), (1510, 295), (1510, 400)], start="breaker", end="pa", color=RED, dashed=True,
         label="half-open probes pass:\ntraffic returns to A", label_at=(1270, 246))
-d.box("down", 1020, 110, 200, 90, "Both breakers open:\n503 at admission,\nno provider call", bg=BG_RED, stroke=RED,
+d.box("down", 1020, 110, 200, 90, "Both breakers open:\nhold sessions (bounded),\nserve on recovery", bg=BG_RED, stroke=RED,
       size=15)
 d.arrow([(1120, 250), (1120, 200)], start="breaker", end="down", color=RED, dashed=True)
 

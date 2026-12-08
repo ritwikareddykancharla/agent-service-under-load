@@ -38,6 +38,10 @@ def latency_block(rows: list[dict]) -> dict:
     }
 
 
+#: Time-to-first-token objective used for the goodput figure, applied to both systems.
+TTFT_OBJECTIVE_S = 5.0
+
+
 def outcome_block(rows: list[dict]) -> dict:
     counts: dict[str, int] = defaultdict(int)
     for r in rows:
@@ -49,6 +53,8 @@ def outcome_block(rows: list[dict]) -> dict:
         "offered": total,
         "ok": ok,
         "success_rate": r3(ok / total) if total else None,
+        "goodput_rate": r3(sum(1 for r in rows if r["outcome"] == "ok" and r["ttft"] is not None
+                               and r["ttft"] <= TTFT_OBJECTIVE_S) / total) if total else None,
         "rejected_at_admission": rejected,
         "truncated": counts.get("truncated", 0),
         "corrupted": counts.get("corrupted", 0),
@@ -247,6 +253,8 @@ def analyze(
             "sessions_offered": overall["offered"],
             "success_rate_all": overall["success_rate"],
             "success_rate_compliant": comp["success_rate"],
+            "goodput_rate": comp["goodput_rate"],
+            "ttft_objective_s": TTFT_OBJECTIVE_S,
             "ok_per_s": r3(comp["ok"] / window_s),
             "rejected_at_admission": comp["rejected_at_admission"],
             "failed_before_first_chunk": comp["failed_before_first_chunk"],

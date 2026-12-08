@@ -8,7 +8,7 @@
     { id: "protected", label: "Service" },
     { id: "baseline", label: "Naive baseline" },
   ];
-  const STATE_NAMES = { 0: "closed", 1: "half-open", 2: "open" };
+  const STATE_NAMES = { 0: "closed", 1: "half-open", 2: "open", 3: "degraded" };
   const state = { results: null, scenario: null, pct: "p95", runs: {}, hoverT: null };
 
   const $ = (id) => document.getElementById(id);
@@ -166,7 +166,7 @@
           const x1 = x(i < t.length ? t[i] : tMax);
           svg.append(el("rect", { class: s === null || s === undefined ? "state-none" : `state-${s}`, x: x0, y: top, width: Math.max(0, x1 - x0 - (i < states.length ? 1 : 0)), height: laneH, rx: 2 }));
           if (s !== null && s !== undefined && x1 - x0 > 52) {
-            svg.append(el("text", { class: `lane-state${s === 1 ? " dark-ink" : ""}`, x: x0 + 6, y: top + 13 }, STATE_NAMES[s]));
+            svg.append(el("text", { class: `lane-state${s === 3 ? " dark-ink" : ""}`, x: x0 + 6, y: top + 13 }, STATE_NAMES[s]));
           }
           startIdx = i;
         }
@@ -271,6 +271,7 @@
         dl.append(wrap);
       };
       item("Completed in full", fmtPct(s.success_rate_compliant), `of ${fmtInt(run.outcomes_compliant.offered)}`);
+      item(`First token within ${state.results.ttft_objective_s} s, completed`, fmtPct(s.goodput_rate));
       item("TTFT p95", fmt(s.ttft_p95_s, 2, " s"));
       item("Truncated or corrupt", fmtInt(s.truncated_streams + s.corrupted_streams));
       item("Refused at admission", fmtInt(s.rejected_at_admission));
@@ -285,6 +286,7 @@
   /* ---------- results table ---------- */
   const COLUMNS = [
     ["Completed in full", (s) => fmtPct(s.success_rate_compliant), (s) => s.success_rate_compliant, "high"],
+    ["Completed, first token within objective", (s) => fmtPct(s.goodput_rate), (s) => s.goodput_rate, "high"],
     ["Completed per second", (s) => fmt(s.ok_per_s, 1), (s) => s.ok_per_s, "high"],
     ["TTFT p50 / p95 / p99, s", (s) => `${fmt(s.ttft_p50_s)} / ${fmt(s.ttft_p95_s)} / ${fmt(s.ttft_p99_s)}`, (s) => s.ttft_p95_s, "low"],
     ["Completion p50 / p95 / p99, s", (s) => `${fmt(s.completion_p50_s, 1)} / ${fmt(s.completion_p95_s, 1)} / ${fmt(s.completion_p99_s, 1)}`, (s) => s.completion_p95_s, "low"],
@@ -341,7 +343,8 @@
     });
     table.append(tbody);
     $("results-note").textContent =
-      "Bold marks the better value of each pair. Latency percentiles cover only sessions that received a first token (TTFT) or completed (completion), so read them next to the completion rate. " +
+      `Bold marks the better value of each pair. "Completed, first token within objective" counts sessions that completed in full and received their first token within ${state.results.ttft_objective_s} s of the request, as a share of all sessions offered; the same objective is applied to both systems. ` +
+      "Latency percentiles cover only sessions that received a first token (TTFT) or completed (completion), so read them next to the completion rate. " +
       "Provider calls per session is the retry amplification factor: calls made to providers divided by sessions that reached a provider. " +
       "Recovery time is the first second after the fault ends from which, for five consecutive seconds, at least 99% of arrivals complete and TTFT p95 is within 1.5 times its pre-fault value. " +
       "All rows: scripted model (deterministic simulation).";

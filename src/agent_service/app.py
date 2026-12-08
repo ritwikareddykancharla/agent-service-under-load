@@ -79,15 +79,15 @@ def build_service(
         return NaiveService(clients, cfg, metrics=Metrics())
     scripted = all(isinstance(c, ScriptedClient) for c in clients)
     limits = {
-        clients[0].name: int(os.getenv("PROVIDER_A_LIMIT", "1400" if scripted else "16")),
-        clients[-1].name: int(os.getenv("PROVIDER_B_LIMIT", "1100" if scripted else "16")),
+        clients[0].name: int(os.getenv("PROVIDER_A_LIMIT", "1450" if scripted else "16")),
+        clients[-1].name: int(os.getenv("PROVIDER_B_LIMIT", "1120" if scripted else "16")),
     }
     return AgentService(
         clients,
         tenants if tenants is not None else load_tenants(),
         cfg,
         limits=limits,
-        failover_headroom=50 if scripted else 4,
+        failover_headroom=25 if scripted else 4,
         metrics=Metrics(),
         keep_text=not scripted,
     )
@@ -179,7 +179,7 @@ def create_app(
                     "rate_limit_rps": t.cfg.rate_limit_rps,
                     "burst": t.cfg.burst,
                     "max_concurrency": t.cfg.max_concurrency,
-                    "max_queued": t.cfg.max_queued,
+                    "max_queued": t.max_queued,
                     "weight": t.cfg.weight,
                     "running": t.running,
                     "queued": len(t.queue),

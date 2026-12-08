@@ -26,7 +26,7 @@ Out of scope: authentication, persistence of session history, multi-process coor
 | Admission and scheduling | `scheduler.py`, `limits.py` | Per-tenant token bucket, per-tenant concurrency cap and queue allowance, global queue bound, queue deadline, weighted fair dispatch. |
 | Session service | `service.py` | Ties a ticket, a router run and a bounded buffer together; accounts for outcomes. |
 | Provider router | `router.py` | Picks a provider, enforces bulkheads, validates frames, records breaker outcomes, retries and fails over. |
-| Circuit breaker | `breaker.py` | Closed / open / half-open state machine on a time-bucketed rolling window. |
+| Circuit breaker | `breaker.py` | Closed / degraded / open / half-open state machine on a time-bucketed rolling window. |
 | Retry budget | `limits.py` | Token bucket that caps same-provider retries to a fraction of first attempts. |
 | Providers | `llm.py`, `scripted.py`, `bedrock.py` | One interface (`LLMClient`), two implementations. |
 | Metrics | `metrics.py` | Counters, gauges and histograms rendered in Prometheus text format. |
@@ -122,11 +122,12 @@ sequenceDiagram
 
 ### Admission (synchronous, before the response starts)
 
-1. If the router reports zero capacity (every breaker open): `503 providers_unavailable`, `Retry-After` = time until the next probe. No provider call is made.
-2. Tenant token bucket (`rate_limit_rps`, `burst`): `429 rate_limited`.
-3. Tenant queue allowance (`max_queued`): `429 tenant_queue_full`.
-4. Global queue bound (`max_queue`): `503 queue_full`.
-5. Otherwise a ticket is created and dispatch runs. If the ticket is not granted at once the client gets a `queued` event; after `max_queue_wait_s` it gets a `queue_timeout` error event (shed).
+1. Tenant token bucket (`rate_limit_rps`, `burst`): `429 rate_limited`.
+2. Tenant queue allowance: `429 tenant_queue_full`. The allowance is the configured `max_queued` or what the tenant's rate entitles it to send during one queue deadline (`rate_limit_rps x max_queue_wait_s`), whichever is larger.
+3. Global queue bound (`max_queue`, 2000): `503 queue_full`, or `503 providers_unavailable` with `Retry-After` = time until the next probe when every breaker is open.
+4. Otherwise a ticket is created and dispatch runs. If the ticket is not granted at once the client gets a `queued` event; after `max_queue_wait_s` it gets a `queue_timeout` error event (shed).
+
+The service does not refuse a session just because no provider is available at that moment. It queues the session and serves it if capacity returns before the queue deadline. The deadline is tied to the time-to-first-token objective (`ttft_objective_s`, 5 s): `max_queue_wait_s` is twice the objective (10 s). A session served from the queue late in that window completes but misses the objective; the results report both figures.
 
 ### Weighted fair scheduling
 
@@ -136,32 +137,40 @@ Start-time fair queueing over tenants. Each tenant has a virtual time `v_t`; the
 - a tenant that floods the queue only advances its own virtual time, so a light tenant arriving behind thousands of queued sessions is served within a couple of dispatches;
 - `max(v_t, v_now)` means an idle tenant does not bank credit.
 
-Capacity is not a constant. It is the sum, over providers, of the bulkhead limit if the breaker is closed, the probe allowance if half-open, and zero if open. When a breaker opens the scheduler immediately stops dispatching beyond what the remaining provider can carry. A 100 ms ticker re-runs dispatch because breaker timers change capacity without an event.
+Capacity is not a constant. It is the sum, over providers, of the bulkhead limit if the breaker is closed or degraded, the probe allowance if half-open, and zero if open. When a breaker opens the scheduler immediately stops dispatching beyond what the remaining provider can carry. A 100 ms ticker re-runs dispatch because breaker timers change capacity without an event.
 
 ### Circuit breaker
 
-Closed: outcomes (`ok`, `slow`, `error`) go into 1 s buckets over a 10 s window. The breaker opens when the window has at least `min_calls` (20) outcomes and the error fraction or the slow fraction is at least 50%. A call is marked slow as soon as its first chunk is `slow_ttft_s` (2 s) late, without waiting for it to arrive, so a latency spike is detected in about `slow_ttft_s` rather than after the full timeout. Mid-stream failures also count as errors.
+Closed: outcomes (`ok`, `slow`, `error`) go into 1 s buckets over a 10 s window, judged once the window has at least `min_calls` (20) outcomes. A call is marked slow as soon as its first chunk is `slow_ttft_s` (2 s) late, without waiting for it to arrive. Mid-stream failures count as errors. A call that was marked slow and then times out is one call: its record is changed from slow to error, not counted twice.
 
-Open: no calls for `open_s` (5 s); each consecutive re-open doubles the wait up to `max_open_s` (15 s).
+Degraded: entered when the slow fraction reaches 50%. The provider is answering, only slowly, so nothing is refused on its account:
 
-Half-open: at most 5 concurrent probes; 3 successes close the breaker and clear the window, one failed or slow probe re-opens it.
+- the router sends sessions to the other providers first and spills to the degraded one when they are full;
+- its bulkhead still counts as capacity for the scheduler;
+- first-chunk and inter-chunk timeouts for calls to it are multiplied by `degraded_timeout_factor` (3), so slow calls are waited for instead of being cancelled and retried;
+- the window starts fresh on entry; after one full window the breaker returns to closed if the slow fraction is below 25% or too few calls reached it to judge.
+
+Open: entered from closed or degraded when the error fraction reaches 50%. No calls for `open_s` (2 s); each consecutive re-open doubles the wait up to `max_open_s` (5 s).
+
+Half-open: at most 5 concurrent probes; 3 successes close the breaker, a failed probe re-opens it, a probe that answers slowly moves it to degraded.
 
 ### Retries, retry budget, failover
 
-When an attempt fails with a retryable error and the session has attempts left (`max_attempts` = 4):
+When an attempt fails with a retryable error and the session has attempts left (`max_attempts` = 6; a failed half-open probe is not counted, since the session was serving as the health check):
 
 1. Another provider, if its breaker admits the call and its bulkhead (plus a small failover headroom) has room. This puts no load on the provider that failed, so it does not draw from the retry budget. A jitter of up to 50 ms spreads a herd of simultaneous failovers.
 2. Otherwise the same provider, only if its retry budget has a token: the budget gains 0.2 tokens per first attempt and a small trickle, so same-provider retries are capped at about 20% of traffic. Delay is exponential backoff with full jitter (`uniform(0, min(cap, base * 2^n))`).
-3. Otherwise wait up to `failover_wait_s` for the other provider to free a slot.
-4. Otherwise end the stream with an explicit `error` event (`truncated` says whether tokens were already sent).
+3. Otherwise the session is held. It polls for a provider every 50 to 150 ms; another provider is taken as soon as it admits the call, the provider that just failed only with a retry-budget token. While held, the client gets a `waiting` event every `heartbeat_s` (5 s). The hold is bounded: a session that has sent tokens may be held for `provider_wait_s` (20 s, four times the TTFT objective) in total; a session that has not sent a token yet only for what is left of its queue deadline.
+4. When the hold runs out the stream ends with an explicit `error` event (`truncated` says whether tokens were already sent).
 
 The session resumes at the first chunk index the client has not received, so the client sees no gap and no duplicate.
 
 ### Graceful degradation when both providers are down
 
-- New requests: `503 providers_unavailable` at admission, without calling a provider, with `Retry-After`; `/readyz` turns 503 so a load balancer can stop routing.
-- Sessions in flight: explicit `error` event with `truncated` and `chunks_sent`, never a silent close.
-- Recovery: breakers probe on their own schedule; the first successful probes restore capacity and admission resumes.
+- Sessions in flight are held (step 3 above) and resumed when a provider returns within the hold time; otherwise they end with an explicit `error` event with `truncated` and `chunks_sent`.
+- New requests are queued up to the queue bound and served if a provider returns within the queue deadline; otherwise they are shed with `queue_timeout`. Once the queue bound is reached new arrivals get `503 providers_unavailable` with `Retry-After`, without a provider call.
+- `/readyz` turns 503 so a load balancer can stop routing.
+- Recovery: breakers probe every 2 to 5 s; the first successful probes restore capacity, and held and queued sessions are dispatched.
 
 ### Backpressure and slow clients
 
@@ -181,11 +190,11 @@ Provider frames pass through a per-session `SessionBuffer` bounded in bytes (64 
 | --- | --- | --- | --- |
 | Provider outage, fast errors | Errors in breaker window | Fail over in flight; breaker opens; capacity drops to the other provider's bulkhead; excess is queued then shed | Detection waits for errors to reach 50% of a 10 s window, so the first second or two of new sessions each pay one failed attempt. |
 | Provider outage, hanging calls | First-chunk timer: slow at 2 s, error at 4 s | Same | Sessions that hit a hanging call wait up to the timeout before failing over. |
-| Provider latency spike | Slow-call rate | Breaker opens; in-flight streams fail over when a gap exceeds `chunk_timeout_s` | A spike below the slow threshold is not detected. |
+| Provider latency spike | Slow-call rate | Breaker goes degraded: other providers first, spill to the slow one, longer timeouts for it; nothing refused on its account | Detection needs half of a 10 s window to be slow, so the first seconds of a spike still time out at the normal 4 s and fail over. A spike below the slow threshold is not detected. |
 | Malformed frame | `parse_frame` | Frame dropped, stream resumed at the same index elsewhere | A frame that is valid JSON with the right index but wrong text is not detectable by the service. |
-| Both providers down | Capacity is zero | 503 at admission; explicit truncation for sessions in flight | Sessions in flight are lost; there is no client resume token. |
+| Both providers down | Capacity is zero | Sessions in flight and queued sessions are held for a bounded time and served on recovery; 503 once the queue bound is reached | An outage longer than the hold time (20 s mid-stream, 10 s queued) still loses those sessions; held sessions keep their run slots and connections. |
 | Tenant flood | Token bucket, concurrency cap | 429 to that tenant only | Limits are per process (see below). |
-| Global overload | Queue bound, queue deadline | 503 or `queue_timeout` | A standing queue adds up to `max_queue_wait_s` to time to first token for admitted sessions. |
+| Global overload | Queue bound, queue deadline | 503 or `queue_timeout` | A standing queue adds up to `max_queue_wait_s` (10 s) to time to first token: sessions complete but can miss the 5 s objective. The queue is first-in first-out per tenant, so under a long backlog most sessions wait about as long as the oldest. |
 | Slow or stalled client | Buffer blocked time | Backpressure, then termination | A client reading just fast enough holds a provider slot for longer than its stream needs. |
 | Client disconnect | ASGI disconnect | Cancel and release | None known. |
 | Retry storm | Retry budget, `max_attempts`, breaker | Retries capped | Failover retries are bounded by the other provider's bulkhead, not by the budget. |

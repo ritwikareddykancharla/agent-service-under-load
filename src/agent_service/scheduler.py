@@ -3,7 +3,9 @@
 ``admit`` runs synchronously when a request arrives and either raises
 ``Rejected`` (the HTTP layer answers 429 or 503 at once) or returns a
 ``Ticket``. A ticket is granted immediately when there is capacity, otherwise
-it waits in its tenant's queue.
+it waits in its tenant's queue, also when no provider is available at all:
+queued sessions are held up to the queue deadline and served if a provider
+comes back in time. New arrivals are refused once the queue bound is reached.
 
 Dispatch order is start-time fair queueing over tenants: each tenant carries a
 virtual time that advances by ``1 / weight`` per granted session, and the
@@ -16,6 +18,7 @@ sessions or ``max_queued`` waiting ones.
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import deque
 from collections.abc import Callable
@@ -38,10 +41,13 @@ class QueueTimeout(Exception):
 
 
 class _Tenant:
-    __slots__ = ("cfg", "bucket", "running", "queue", "vtime")
+    __slots__ = ("cfg", "bucket", "running", "queue", "vtime", "max_queued")
 
-    def __init__(self, cfg: TenantConfig, clock: Callable[[], float]) -> None:
+    def __init__(self, cfg: TenantConfig, clock: Callable[[], float], max_queue_wait_s: float) -> None:
         self.cfg = cfg
+        #: Queue allowance: the configured value, or what the tenant's rate
+        #: entitles it to send during one queue deadline, whichever is larger.
+        self.max_queued = max(cfg.max_queued, math.ceil(cfg.rate_limit_rps * max_queue_wait_s))
         self.bucket = TokenBucket(cfg.rate_limit_rps, cfg.burst, clock=clock)
         self.running = 0
         self.queue: deque[Ticket] = deque()
@@ -104,7 +110,7 @@ class FairScheduler:
         self._unavailable_retry_after = unavailable_retry_after
         self.max_queue = max_queue
         self.max_queue_wait_s = max_queue_wait_s
-        self._tenants = {t.tenant_id: _Tenant(t, clock) for t in tenants}
+        self._tenants = {t.tenant_id: _Tenant(t, clock, max_queue_wait_s) for t in tenants}
         self._vnow = 0.0
         self.running = 0
         self.queued = 0
@@ -115,28 +121,33 @@ class FairScheduler:
     def tenant_running(self, tenant_id: str) -> int:
         return self._tenants[tenant_id].running
 
+    def tenant_max_queued(self, tenant_id: str) -> int:
+        return self._tenants[tenant_id].max_queued
+
     def tenant_ids(self) -> list[str]:
         return list(self._tenants)
 
     # -- admission -------------------------------------------------------------
     def admit(self, tenant_id: str) -> Ticket:
         tenant = self._tenants[tenant_id]
-        if self._capacity() <= 0:
-            raise Rejected(
-                "providers_unavailable", 503, self._unavailable_retry_after(),
-                "all model providers are unavailable",
-            )
         if not tenant.bucket.try_take():
             raise Rejected(
                 "rate_limited", 429, tenant.bucket.seconds_until(),
                 f"tenant {tenant_id} is over its rate limit of {tenant.cfg.rate_limit_rps:g} sessions/s",
             )
-        if len(tenant.queue) >= tenant.cfg.max_queued:
+        if len(tenant.queue) >= tenant.max_queued:
             raise Rejected(
                 "tenant_queue_full", 429, 1.0,
                 f"tenant {tenant_id} is at its concurrency limit and its queue is full",
             )
         if self.queued >= self.max_queue:
+            # The queue is bounded. With no provider available the client is
+            # told when the next probe is due; otherwise it is plain overload.
+            if self._capacity() <= 0:
+                raise Rejected(
+                    "providers_unavailable", 503, self._unavailable_retry_after(),
+                    "all model providers are unavailable and the queue is full",
+                )
             raise Rejected("queue_full", 503, 1.0, "the service queue is full")
         ticket = Ticket(self, tenant, self._clock())
         tenant.queue.append(ticket)

@@ -35,7 +35,7 @@ def clients(time_scale: float = 0.01) -> list[ScriptedClient]:
 def config(**overrides: object) -> ServiceConfig:
     cfg = ServiceConfig(
         max_queue=20, max_queue_wait_s=0.5, ttft_timeout_s=0.5, slow_ttft_s=0.25, chunk_timeout_s=0.5,
-        retry_base_s=0.001, retry_cap_s=0.01, failover_wait_s=0.1, backpressure_grace_s=0.3,
+        retry_base_s=0.001, retry_cap_s=0.01, provider_wait_s=0.1, backpressure_grace_s=0.3,
         breaker=BreakerConfig(min_calls=5, open_s=0.3, max_open_s=0.6, half_open_probes=2, close_after=2),
     )
     for key, value in overrides.items():

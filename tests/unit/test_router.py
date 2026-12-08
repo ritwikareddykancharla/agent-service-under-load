@@ -4,7 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 
-from agent_service.breaker import OPEN, BreakerConfig, CircuitBreaker
+from agent_service.breaker import DEGRADED, OPEN, BreakerConfig, CircuitBreaker
 from agent_service.config import ServiceConfig
 from agent_service.limits import RetryBudget
 from agent_service.llm import LLMRequest, ProviderError, encode_chunk, encode_done
@@ -46,7 +46,7 @@ GOOD = ["chunk", "chunk", "chunk", "done"]
 def build(a: list[list[object]], b: list[list[object]], **cfg_kw: object) -> tuple[ProviderRouter, Fake, Fake, Metrics]:
     cfg = ServiceConfig(
         ttft_timeout_s=0.2, slow_ttft_s=0.1, chunk_timeout_s=0.1, retry_base_s=0.001, retry_cap_s=0.002,
-        failover_wait_s=0.05, breaker=BreakerConfig(min_calls=3),
+        provider_wait_s=0.05, breaker=BreakerConfig(min_calls=3),
     )
     for key, value in cfg_kw.items():
         setattr(cfg, key, value)
@@ -127,14 +127,35 @@ async def test_first_chunk_timeout_records_slow_and_error() -> None:
     assert metrics.slow_calls.values[("a",)] == 1 and metrics.attempts.values[("a", "timeout")] == 1
 
 
-async def test_slow_first_chunks_open_the_breaker() -> None:
+async def test_slow_first_chunks_degrade_the_breaker_and_traffic_prefers_the_other_provider() -> None:
     router, fa, fb, _ = build([[0.15, "chunk", "done"]], [GOOD])
     for n in range(3):
         sess, _ = await run(router, Session(f"s{n}", "t", "p", 8))
         assert sess.providers == ["a"]  # slow but served
-    assert router.providers[0].breaker.state == OPEN
+    assert router.providers[0].breaker.state == DEGRADED
     sess, _ = await run(router, Session("next", "t", "p", 8))
     assert sess.providers == ["b"] and len(fa.requests) == 3
+
+
+async def test_degraded_provider_takes_spill_when_the_other_is_full() -> None:
+    router, fa, fb, _ = build([[0.15, "chunk", "done"]], [GOOD])
+    for n in range(3):
+        await run(router, Session(f"s{n}", "t", "p", 8))
+    assert router.providers[0].breaker.state == DEGRADED
+    router.providers[1].inflight = router.providers[1].limit  # provider b has no room
+    sess, events = await run(router, Session("spill", "t", "p", 8))
+    assert sess.outcome == "completed" and sess.providers == ["a"]  # served slowly, not refused
+
+
+async def test_degraded_provider_gets_a_longer_first_chunk_timeout() -> None:
+    # 0.3 s is past the normal first-chunk timeout of the test config but within 3x of it.
+    router, fa, fb, _ = build([[0.15, "chunk", "done"], [0.15, "chunk", "done"], [0.15, "chunk", "done"], [0.3, "chunk", "done"]], [GOOD])
+    for n in range(3):
+        await run(router, Session(f"s{n}", "t", "p", 8))
+    assert router.providers[0].breaker.state == DEGRADED
+    router.providers[1].inflight = router.providers[1].limit
+    sess, _ = await run(router, Session("slowest", "t", "p", 8))
+    assert sess.outcome == "completed" and sess.providers == ["a"] and sess.attempts == 1
 
 
 async def test_errors_open_the_breaker_and_primary_is_skipped() -> None:
@@ -224,3 +245,50 @@ async def test_capacity_reflects_breaker_state() -> None:
     for n in range(3):
         await run(router, Session(f"s{n}", "t", "p", 8))
     assert router.capacity() == 0
+
+
+async def test_session_is_held_with_waiting_events_until_a_provider_frees_up() -> None:
+    router, fa, fb, metrics = build([GOOD], [GOOD], provider_wait_s=1.0, heartbeat_s=0.03)
+    for prov in router.providers:
+        prov.inflight = prov.limit + prov.failover_headroom  # nothing has room
+
+    async def free_later() -> None:
+        await asyncio.sleep(0.6)
+        router.providers[1].inflight = 0
+
+    task = asyncio.create_task(free_later())
+    sess, events = await run(router, Session("held", "t", "p", 24))
+    await task
+    names = [n for n, _ in events]
+    assert names.count("waiting") >= 2 and names.index("waiting") < names.index("meta")
+    assert sess.outcome == "completed" and sess.providers == ["b"] and indices(events) == [0, 1, 2]
+
+
+async def test_mid_stream_session_is_held_and_resumed_when_a_provider_returns() -> None:
+    router, fa, fb, _ = build([["chunk", ProviderError("reset")]], [GOOD], provider_wait_s=1.0, heartbeat_s=0.03)
+    router.providers[1].inflight = router.providers[1].limit + router.providers[1].failover_headroom
+
+    async def free_later() -> None:
+        await asyncio.sleep(0.15)
+        router.providers[1].inflight = 0
+
+    task = asyncio.create_task(free_later())
+    sess, events = await run(router, Session("resume", "t", "p", 32))
+    await task
+    names = [n for n, _ in events]
+    assert "waiting" in names and sess.outcome == "completed"
+    got = indices(events)
+    assert got == list(range(len(got))) and got  # no gap, no duplicate
+    assert events[-1] == ("done", {"chunks": len(got), "providers": sess.providers, "attempts": sess.attempts})
+    assert sess.providers[-1] == "b"
+
+
+async def test_hold_is_bounded() -> None:
+    router, fa, fb, _ = build([GOOD], [GOOD], provider_wait_s=0.1, heartbeat_s=0.03)
+    for prov in router.providers:
+        prov.inflight = prov.limit + prov.failover_headroom
+    started = asyncio.get_running_loop().time()
+    sess, events = await run(router, Session("late", "t", "p", 8))
+    assert asyncio.get_running_loop().time() - started < 0.5
+    assert events[-1][0] == "error" and events[-1][1]["code"] == "providers_unavailable"
+    assert not fa.requests and not fb.requests

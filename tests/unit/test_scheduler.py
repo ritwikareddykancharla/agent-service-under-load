@@ -55,7 +55,7 @@ def test_rate_limit_rejects_with_429_and_retry_after() -> None:
 
 def test_tenant_concurrency_limit_queues_then_rejects() -> None:
     cfg = [TenantConfig("t", rate_limit_rps=100, burst=100, max_concurrency=2, max_queued=1)]
-    sched = make(10, tenants=cfg)
+    sched = make(10, tenants=cfg, max_queue_wait_s=0.01)
     a, b, c = sched.admit("t"), sched.admit("t"), sched.admit("t")
     assert a.granted and b.granted and not c.granted  # capacity is free but the tenant is at its limit
     with pytest.raises(Rejected) as info:
@@ -74,11 +74,22 @@ def test_global_queue_bound_rejects_with_503() -> None:
     assert (info.value.reason, info.value.status) == ("queue_full", 503)
 
 
-def test_no_capacity_at_all_rejects_as_providers_unavailable() -> None:
-    sched = make(0, unavailable_retry_after=lambda: 7.0)
-    with pytest.raises(Rejected) as info:
+def test_no_capacity_queues_then_serves_when_capacity_returns() -> None:
+    sched = make(0, max_queue=3, unavailable_retry_after=lambda: 7.0)
+    held = [sched.admit("big"), sched.admit("small"), sched.admit("big")]
+    assert not any(t.granted for t in held) and sched.queued == 3
+    with pytest.raises(Rejected) as info:  # the queue bound still applies
         sched.admit("big")
     assert (info.value.reason, info.value.status, info.value.retry_after_s) == ("providers_unavailable", 503, 7.0)
+    sched.box["capacity"] = 5  # type: ignore[attr-defined]
+    sched.dispatch()
+    assert all(t.granted for t in held) and sched.queued == 0
+
+
+def test_tenant_queue_allowance_covers_one_queue_deadline_at_its_rate() -> None:
+    cfg = [TenantConfig("t", rate_limit_rps=10, burst=100, max_concurrency=1, max_queued=1)]
+    sched = make(10, tenants=cfg, max_queue_wait_s=0.5)
+    assert sched.tenant_max_queued("t") == 5  # 10 sessions/s x 0.5 s, larger than the configured 1
 
 
 def test_backlogged_tenants_are_served_in_proportion_to_weight() -> None:

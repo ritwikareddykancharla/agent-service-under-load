@@ -32,23 +32,34 @@ class TenantConfig:
 
 @dataclass(slots=True)
 class ServiceConfig:
+    #: Time-to-first-token objective. The queue deadline and the hold time for
+    #: sessions waiting on a provider are multiples of it (see below).
+    ttft_objective_s: float = 5.0
     # admission and queueing
-    max_queue: int = 200
-    max_queue_wait_s: float = 2.0
+    max_queue: int = 2000
+    #: A queued session is shed after this long: 2 x the TTFT objective.
+    max_queue_wait_s: float = 10.0
     # provider attempts
     ttft_timeout_s: float = 4.0
-    chunk_timeout_s: float = 3.0
+    chunk_timeout_s: float = 10.0
     slow_ttft_s: float = 2.0
-    max_attempts: int = 4
+    #: Timeouts are multiplied by this for a provider whose breaker is degraded
+    #: (slow but answering), so slow calls are waited for instead of retried.
+    degraded_timeout_factor: float = 3.0
+    max_attempts: int = 6
     retry_base_s: float = 0.1
     retry_cap_s: float = 2.0
     retry_budget_ratio: float = 0.2
-    failover_wait_s: float = 2.0
+    #: A session that holds a run slot but finds no provider (all open or full)
+    #: is held this long before it is failed: 4 x the TTFT objective.
+    provider_wait_s: float = 20.0
+    #: While a session is held, a ``waiting`` event is sent this often.
+    heartbeat_s: float = 5.0
     # slow clients
     session_buffer_bytes: int = 64 * 1024
     backpressure_grace_s: float = 5.0
     max_session_s: float = 120.0
-    breaker: BreakerConfig = field(default_factory=BreakerConfig)
+    breaker: BreakerConfig = field(default_factory=lambda: BreakerConfig(open_s=2.0, max_open_s=5.0))
 
     def as_dict(self) -> dict[str, object]:
         return asdict(self)
