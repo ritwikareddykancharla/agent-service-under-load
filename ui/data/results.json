@@ -1,0 +1,1934 @@
+{
+ "model": "scripted model (deterministic simulation)",
+ "note": "Every provider call in these runs went to ScriptedClient. No real model was called. Latency, throughput, memory and recovery figures measure this service's own code on this machine.",
+ "machine": {
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "cpu": "Apple M5",
+  "logical_cpus": 10,
+  "memory_gb": 16.0,
+  "python": "3.13.15",
+  "listen_backlog_somaxconn": "128"
+ },
+ "generated_unix": 1796748885,
+ "workload": {
+  "generator": "bench/gen_workload.py",
+  "args": {
+   "seed": 20261208,
+   "tenants": 20,
+   "zipf": 0.9,
+   "rate": 175.0,
+   "duration": 170.0,
+   "ramp": 5.0,
+   "headroom": 1.6,
+   "noisy_rank": 3,
+   "noisy_factor": 20.0,
+   "noisy_duration": 30.0
+  },
+  "tenant_shares": {
+   "tenant-01": 0.24413,
+   "tenant-02": 0.13083,
+   "tenant-03": 0.09083,
+   "tenant-04": 0.07011,
+   "tenant-05": 0.05735,
+   "tenant-06": 0.04867,
+   "tenant-07": 0.04237,
+   "tenant-08": 0.03757,
+   "tenant-09": 0.03379,
+   "tenant-10": 0.03073,
+   "tenant-11": 0.02821,
+   "tenant-12": 0.02608,
+   "tenant-13": 0.02427,
+   "tenant-14": 0.0227,
+   "tenant-15": 0.02134,
+   "tenant-16": 0.02013,
+   "tenant-17": 0.01906,
+   "tenant-18": 0.01811,
+   "tenant-19": 0.01725,
+   "tenant-20": 0.01647
+  },
+  "noisy_tenant": "tenant-03",
+  "base_sessions": 29365,
+  "noisy_extra_sessions": 8942,
+  "fields": {
+   "id": "session id",
+   "t": "arrival time, seconds from run start",
+   "tenant": "tenant id",
+   "max_tokens": "requested output tokens (8 tokens per streamed chunk)",
+   "u": "uniform draw in [0,1) used to assign client behaviour",
+   "k": "chunks after which a cancelling client disconnects"
+  }
+ },
+ "service_config": {
+  "max_queue": 200,
+  "max_queue_wait_s": 2.0,
+  "ttft_timeout_s": 4.0,
+  "chunk_timeout_s": 3.0,
+  "slow_ttft_s": 2.0,
+  "max_attempts": 4,
+  "retry_base_s": 0.1,
+  "retry_cap_s": 2.0,
+  "retry_budget_ratio": 0.2,
+  "failover_wait_s": 2.0,
+  "session_buffer_bytes": 65536,
+  "backpressure_grace_s": 5.0,
+  "max_session_s": 120.0,
+  "breaker": {
+   "window_s": 10.0,
+   "bucket_s": 1.0,
+   "min_calls": 20,
+   "error_threshold": 0.5,
+   "slow_threshold": 0.5,
+   "open_s": 5.0,
+   "max_open_s": 15.0,
+   "half_open_probes": 5,
+   "close_after": 3
+  }
+ },
+ "providers": {
+  "provider-a": {
+   "role": "primary",
+   "ttft_median_s": 0.45,
+   "gap_median_s": 0.22,
+   "hard_capacity": 1500,
+   "bulkhead": 1400
+  },
+  "provider-b": {
+   "role": "secondary",
+   "ttft_median_s": 0.7,
+   "gap_median_s": 0.28,
+   "hard_capacity": 1150,
+   "bulkhead": 1100,
+   "failover_headroom": 50
+  }
+ },
+ "load_generator_shards": 3,
+ "runs": [
+  {
+   "scenario": "steady",
+   "title": "No fault (control)",
+   "description": "Skewed traffic from 20 tenants at about 175 sessions/s; no fault injected.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 172.229,
+    "rejected_at_admission": 2,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.465,
+    "ttft_p95_s": 0.879,
+    "ttft_p99_s": 1.175,
+    "completion_p50_s": 5.304,
+    "completion_p95_s": 13.724,
+    "completion_p99_s": 21.097,
+    "ttft_samples": 12056,
+    "completion_samples": 12056,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.957,
+    "tenant_ttft_p95_median_s": 0.862,
+    "tenant_success_rate_worst": 0.993,
+    "retry_amplification": 1.0,
+    "provider_calls": 13723.0,
+    "sessions_reaching_provider": 13723.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 94.2,
+    "peak_buffered_mb": 0.088,
+    "peak_client_open_streams": 1406,
+    "peak_server_open_streams": 1219.0,
+    "loop_lag_max_s": 0.553,
+    "loop_lag_p99_s": 0.225,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 414.0
+   },
+   "run_started_unix": 1796746689
+  },
+  {
+   "scenario": "steady",
+   "title": "No fault (control)",
+   "description": "Skewed traffic from 20 tenants at about 175 sessions/s; no fault injected.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 172.257,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.457,
+    "ttft_p95_s": 0.817,
+    "ttft_p99_s": 1.014,
+    "completion_p50_s": 5.239,
+    "completion_p95_s": 13.555,
+    "completion_p99_s": 20.934,
+    "ttft_samples": 12058,
+    "completion_samples": 12058,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.875,
+    "tenant_ttft_p95_median_s": 0.819,
+    "tenant_success_rate_worst": 1.0,
+    "retry_amplification": 1.0,
+    "provider_calls": 13725.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 95.8,
+    "peak_buffered_mb": 0.063,
+    "peak_client_open_streams": 1316,
+    "peak_server_open_streams": 1128.0,
+    "loop_lag_max_s": 0.14,
+    "loop_lag_p99_s": 0.093,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796746799
+  },
+  {
+   "scenario": "provider_a_outage",
+   "title": "Provider A outage",
+   "description": "Provider A fails from t=30s to t=55s: open streams are reset, 70% of new calls fail fast and 30% hang.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "outage",
+     "label": "provider A outage",
+     "start": 30,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.906,
+    "success_rate_compliant": 0.906,
+    "ok_per_s": 156.071,
+    "rejected_at_admission": 894,
+    "failed_before_first_chunk": 239,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.642,
+    "ttft_p95_s": 2.734,
+    "ttft_p99_s": 3.901,
+    "completion_p50_s": 6.535,
+    "completion_p95_s": 16.709,
+    "completion_p99_s": 24.386,
+    "ttft_samples": 10925,
+    "completion_samples": 10925,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 2.904,
+    "tenant_ttft_p95_median_s": 2.632,
+    "tenant_success_rate_worst": 0.815,
+    "retry_amplification": 1.115,
+    "provider_calls": 13998.0,
+    "sessions_reaching_provider": 12557.0,
+    "recovery_time_s": 8,
+    "recovered_within_run": true,
+    "peak_rss_mb": 88.1,
+    "peak_buffered_mb": 0.046,
+    "peak_client_open_streams": 1534,
+    "peak_server_open_streams": 1358.0,
+    "loop_lag_max_s": 0.142,
+    "loop_lag_p99_s": 0.088,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.888,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 8,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25,
+    "breaker_closed_after_s": 8
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 3433,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3433
+     },
+     "ttft_p50_s": 0.464,
+     "ttft_p95_s": 0.888,
+     "ttft_p99_s": 1.406,
+     "completion_p50_s": 5.48,
+     "completion_p95_s": 16.167,
+     "completion_p99_s": 25.827,
+     "ttft_samples": 3433,
+     "completion_samples": 3433
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 55,
+     "offered": 4321,
+     "ok": 3500,
+     "success_rate": 0.81,
+     "rejected_at_admission": 647,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 174,
+     "outcomes": {
+      "ok": 3500,
+      "rejected_429": 9,
+      "rejected_503": 638,
+      "shed": 174
+     },
+     "ttft_p50_s": 2.084,
+     "ttft_p95_s": 3.074,
+     "ttft_p99_s": 4.849,
+     "completion_p50_s": 8.213,
+     "completion_p95_s": 18.06,
+     "completion_p99_s": 25.044,
+     "ttft_samples": 3500,
+     "completion_samples": 3500
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 4304,
+     "ok": 3992,
+     "success_rate": 0.928,
+     "rejected_at_admission": 247,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 65,
+     "outcomes": {
+      "ok": 3992,
+      "rejected_429": 4,
+      "rejected_503": 243,
+      "shed": 65
+     },
+     "ttft_p50_s": 0.526,
+     "ttft_p95_s": 2.508,
+     "ttft_p99_s": 2.967,
+     "completion_p50_s": 5.913,
+     "completion_p95_s": 15.306,
+     "completion_p99_s": 23.047,
+     "ttft_samples": 3992,
+     "completion_samples": 3992
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 383.0
+   },
+   "run_started_unix": 1796746908
+  },
+  {
+   "scenario": "provider_a_outage",
+   "title": "Provider A outage",
+   "description": "Provider A fails from t=30s to t=55s: open streams are reset, 70% of new calls fail fast and 30% hang.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "outage",
+     "label": "provider A outage",
+     "start": 30,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.92,
+    "success_rate_compliant": 0.92,
+    "ok_per_s": 158.543,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 10,
+    "truncated_streams": 950,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.584,
+    "ttft_p95_s": 5.272,
+    "ttft_p99_s": 9.501,
+    "completion_p50_s": 6.332,
+    "completion_p95_s": 17.312,
+    "completion_p99_s": 24.508,
+    "ttft_samples": 12048,
+    "completion_samples": 11098,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 8.72,
+    "tenant_ttft_p95_median_s": 5.24,
+    "tenant_success_rate_worst": 0.898,
+    "retry_amplification": 1.842,
+    "provider_calls": 25277.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "peak_rss_mb": 129.1,
+    "peak_buffered_mb": 0.084,
+    "peak_client_open_streams": 2157,
+    "peak_server_open_streams": 1991.0,
+    "loop_lag_max_s": 0.285,
+    "loop_lag_p99_s": 0.137,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.905,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 2483,
+     "success_rate": 0.723,
+     "rejected_at_admission": 0,
+     "truncated": 950,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 2483,
+      "truncated": 950
+     },
+     "ttft_p50_s": 0.467,
+     "ttft_p95_s": 0.905,
+     "ttft_p99_s": 1.421,
+     "completion_p50_s": 4.574,
+     "completion_p95_s": 10.74,
+     "completion_p99_s": 14.613,
+     "ttft_samples": 3433,
+     "completion_samples": 2483
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 55,
+     "offered": 4321,
+     "ok": 4311,
+     "success_rate": 0.998,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 10,
+     "outcomes": {
+      "ok": 4311,
+      "timeout_ttft": 10
+     },
+     "ttft_p50_s": 1.26,
+     "ttft_p95_s": 9.109,
+     "ttft_p99_s": 13.157,
+     "completion_p50_s": 9.266,
+     "completion_p95_s": 20.589,
+     "completion_p99_s": 28.273,
+     "ttft_samples": 4311,
+     "completion_samples": 4311
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 4304,
+     "ok": 4304,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 4304
+     },
+     "ttft_p50_s": 0.459,
+     "ttft_p95_s": 0.825,
+     "ttft_p99_s": 1.032,
+     "completion_p50_s": 5.345,
+     "completion_p95_s": 13.782,
+     "completion_p99_s": 21.908,
+     "ttft_samples": 4304,
+     "completion_samples": 4304
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796747018
+  },
+  {
+   "scenario": "provider_a_latency_spike",
+   "title": "Provider A latency spike",
+   "description": "Provider A time to first token and inter-chunk gaps are multiplied by 8 from t=30s to t=55s.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "latency",
+     "label": "provider A latency x8",
+     "start": 30,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.818,
+    "success_rate_compliant": 0.818,
+    "ok_per_s": 140.914,
+    "rejected_at_admission": 1239,
+    "failed_before_first_chunk": 955,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.562,
+    "ttft_p95_s": 3.894,
+    "ttft_p99_s": 4.975,
+    "completion_p50_s": 6.825,
+    "completion_p95_s": 24.746,
+    "completion_p99_s": 33.537,
+    "ttft_samples": 9864,
+    "completion_samples": 9864,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 4.675,
+    "tenant_ttft_p95_median_s": 3.906,
+    "tenant_success_rate_worst": 0.713,
+    "retry_amplification": 1.151,
+    "provider_calls": 13184.0,
+    "sessions_reaching_provider": 11455.0,
+    "recovery_time_s": 6,
+    "recovered_within_run": true,
+    "peak_rss_mb": 127.5,
+    "peak_buffered_mb": 0.06,
+    "peak_client_open_streams": 2435,
+    "peak_server_open_streams": 2251.0,
+    "loop_lag_max_s": 0.169,
+    "loop_lag_p99_s": 0.141,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.83,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 6,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25,
+    "breaker_closed_after_s": 6
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 3433,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3433
+     },
+     "ttft_p50_s": 0.464,
+     "ttft_p95_s": 0.83,
+     "ttft_p99_s": 1.015,
+     "completion_p50_s": 5.89,
+     "completion_p95_s": 29.2,
+     "completion_p99_s": 37.9,
+     "ttft_samples": 3433,
+     "completion_samples": 3433
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 55,
+     "offered": 4321,
+     "ok": 2337,
+     "success_rate": 0.541,
+     "rejected_at_admission": 1040,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 944,
+     "outcomes": {
+      "ok": 2337,
+      "rejected_429": 5,
+      "rejected_503": 1035,
+      "shed": 944
+     },
+     "ttft_p50_s": 2.673,
+     "ttft_p95_s": 4.94,
+     "ttft_p99_s": 5.406,
+     "completion_p50_s": 11.098,
+     "completion_p95_s": 26.721,
+     "completion_p99_s": 32.741,
+     "ttft_samples": 2337,
+     "completion_samples": 2337
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 4304,
+     "ok": 4094,
+     "success_rate": 0.951,
+     "rejected_at_admission": 199,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 11,
+     "outcomes": {
+      "ok": 4094,
+      "rejected_429": 4,
+      "rejected_503": 195,
+      "shed": 11
+     },
+     "ttft_p50_s": 0.506,
+     "ttft_p95_s": 2.356,
+     "ttft_p99_s": 2.832,
+     "completion_p50_s": 5.765,
+     "completion_p95_s": 15.067,
+     "completion_p99_s": 22.737,
+     "ttft_samples": 4094,
+     "completion_samples": 4094
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 345.0
+   },
+   "run_started_unix": 1796747128
+  },
+  {
+   "scenario": "provider_a_latency_spike",
+   "title": "Provider A latency spike",
+   "description": "Provider A time to first token and inter-chunk gaps are multiplied by 8 from t=30s to t=55s.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "latency",
+     "label": "provider A latency x8",
+     "start": 30,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 172.257,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.593,
+    "ttft_p95_s": 4.486,
+    "ttft_p99_s": 5.417,
+    "completion_p50_s": 6.783,
+    "completion_p95_s": 28.824,
+    "completion_p99_s": 37.993,
+    "ttft_samples": 12058,
+    "completion_samples": 12058,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 4.667,
+    "tenant_ttft_p95_median_s": 4.402,
+    "tenant_success_rate_worst": 1.0,
+    "retry_amplification": 2.347,
+    "provider_calls": 32210.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "peak_rss_mb": 161.1,
+    "peak_buffered_mb": 0.122,
+    "peak_client_open_streams": 2977,
+    "peak_server_open_streams": 2786.0,
+    "loop_lag_max_s": 0.375,
+    "loop_lag_p99_s": 0.375,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.821,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 3433,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3433
+     },
+     "ttft_p50_s": 0.459,
+     "ttft_p95_s": 0.821,
+     "ttft_p99_s": 1.004,
+     "completion_p50_s": 5.862,
+     "completion_p95_s": 35.526,
+     "completion_p99_s": 45.18,
+     "ttft_samples": 3433,
+     "completion_samples": 3433
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 55,
+     "offered": 4321,
+     "ok": 4321,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 4321
+     },
+     "ttft_p50_s": 1.331,
+     "ttft_p95_s": 5.067,
+     "ttft_p99_s": 6.4,
+     "completion_p50_s": 9.525,
+     "completion_p95_s": 26.905,
+     "completion_p99_s": 32.535,
+     "ttft_samples": 4321,
+     "completion_samples": 4321
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 4304,
+     "ok": 4304,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 4304
+     },
+     "ttft_p50_s": 0.483,
+     "ttft_p95_s": 0.988,
+     "ttft_p99_s": 1.561,
+     "completion_p50_s": 5.444,
+     "completion_p95_s": 14.032,
+     "completion_p99_s": 22.012,
+     "ttft_samples": 4304,
+     "completion_samples": 4304
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796747238
+  },
+  {
+   "scenario": "malformed_chunks",
+   "title": "Malformed streaming chunks",
+   "description": "From t=20s to t=60s, 1% of provider A chunks are corrupt (cut-off JSON, non-JSON bytes, wrong index, missing field).",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "malformed",
+     "label": "provider A corrupt chunks 1%",
+     "start": 20,
+     "end": 60
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 172.229,
+    "rejected_at_admission": 2,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.46,
+    "ttft_p95_s": 0.836,
+    "ttft_p99_s": 1.091,
+    "completion_p50_s": 5.393,
+    "completion_p95_s": 14.48,
+    "completion_p99_s": 22.117,
+    "ttft_samples": 12056,
+    "completion_samples": 12056,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.883,
+    "tenant_ttft_p95_median_s": 0.835,
+    "tenant_success_rate_worst": 0.993,
+    "retry_amplification": 1.107,
+    "provider_calls": 15194.0,
+    "sessions_reaching_provider": 13723.0,
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "peak_rss_mb": 92.9,
+    "peak_buffered_mb": 0.047,
+    "peak_client_open_streams": 1386,
+    "peak_server_open_streams": 1198.0,
+    "loop_lag_max_s": 0.129,
+    "loop_lag_p99_s": 0.109,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 20,
+    "fault_end_s": 60,
+    "reference_ttft_p95_s": 0.829,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 20,
+    "breaker_closed_after_s": 0
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 20,
+     "offered": 1703,
+     "ok": 1703,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 1703
+     },
+     "ttft_p50_s": 0.465,
+     "ttft_p95_s": 0.829,
+     "ttft_p99_s": 1.009,
+     "completion_p50_s": 5.139,
+     "completion_p95_s": 14.944,
+     "completion_p99_s": 24.161,
+     "ttft_samples": 1703,
+     "completion_samples": 1703
+    },
+    "during": {
+     "from_s": 20,
+     "to_s": 60,
+     "offered": 6939,
+     "ok": 6937,
+     "success_rate": 1.0,
+     "rejected_at_admission": 2,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 6937,
+      "rejected_429": 2
+     },
+     "ttft_p50_s": 0.459,
+     "ttft_p95_s": 0.842,
+     "ttft_p99_s": 1.149,
+     "completion_p50_s": 5.499,
+     "completion_p95_s": 14.801,
+     "completion_p99_s": 21.627,
+     "ttft_samples": 6937,
+     "completion_samples": 6937
+    },
+    "after": {
+     "from_s": 60,
+     "to_s": 80,
+     "offered": 3416,
+     "ok": 3416,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3416
+     },
+     "ttft_p50_s": 0.46,
+     "ttft_p95_s": 0.833,
+     "ttft_p99_s": 1.052,
+     "completion_p50_s": 5.323,
+     "completion_p95_s": 13.76,
+     "completion_p99_s": 21.764,
+     "ttft_samples": 3416,
+     "completion_samples": 3416
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 414.0
+   },
+   "run_started_unix": 1796747349
+  },
+  {
+   "scenario": "malformed_chunks",
+   "title": "Malformed streaming chunks",
+   "description": "From t=20s to t=60s, 1% of provider A chunks are corrupt (cut-off JSON, non-JSON bytes, wrong index, missing field).",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "malformed",
+     "label": "provider A corrupt chunks 1%",
+     "start": 20,
+     "end": 60
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.88,
+    "success_rate_compliant": 0.88,
+    "ok_per_s": 151.586,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 37,
+    "truncated_streams": 697,
+    "corrupted_streams": 713,
+    "ttft_p50_s": 0.456,
+    "ttft_p95_s": 0.816,
+    "ttft_p99_s": 1.015,
+    "completion_p50_s": 5.04,
+    "completion_p95_s": 12.847,
+    "completion_p99_s": 20.09,
+    "ttft_samples": 12021,
+    "completion_samples": 10611,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 0.876,
+    "tenant_ttft_p95_median_s": 0.814,
+    "tenant_success_rate_worst": 0.836,
+    "retry_amplification": 1.0,
+    "provider_calls": 13725.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "peak_rss_mb": 94.4,
+    "peak_buffered_mb": 0.046,
+    "peak_client_open_streams": 1255,
+    "peak_server_open_streams": 1074.0,
+    "loop_lag_max_s": 0.085,
+    "loop_lag_p99_s": 0.06,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 20,
+    "fault_end_s": 60,
+    "reference_ttft_p95_s": 0.829,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 0,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 20
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 20,
+     "offered": 1703,
+     "ok": 1560,
+     "success_rate": 0.916,
+     "rejected_at_admission": 0,
+     "truncated": 81,
+     "corrupted": 62,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "corrupted": 62,
+      "ok": 1560,
+      "truncated": 81
+     },
+     "ttft_p50_s": 0.457,
+     "ttft_p95_s": 0.829,
+     "ttft_p99_s": 1.008,
+     "completion_p50_s": 4.872,
+     "completion_p95_s": 12.714,
+     "completion_p99_s": 21.233,
+     "ttft_samples": 1703,
+     "completion_samples": 1560
+    },
+    "during": {
+     "from_s": 20,
+     "to_s": 60,
+     "offered": 6939,
+     "ok": 5635,
+     "success_rate": 0.812,
+     "rejected_at_admission": 0,
+     "truncated": 616,
+     "corrupted": 651,
+     "failed_before_first_chunk": 37,
+     "outcomes": {
+      "corrupted": 651,
+      "failed": 37,
+      "ok": 5635,
+      "truncated": 616
+     },
+     "ttft_p50_s": 0.456,
+     "ttft_p95_s": 0.813,
+     "ttft_p99_s": 1.005,
+     "completion_p50_s": 4.959,
+     "completion_p95_s": 12.414,
+     "completion_p99_s": 18.688,
+     "ttft_samples": 6902,
+     "completion_samples": 5635
+    },
+    "after": {
+     "from_s": 60,
+     "to_s": 80,
+     "offered": 3416,
+     "ok": 3416,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3416
+     },
+     "ttft_p50_s": 0.455,
+     "ttft_p95_s": 0.817,
+     "ttft_p99_s": 1.038,
+     "completion_p50_s": 5.284,
+     "completion_p95_s": 13.751,
+     "completion_p99_s": 21.724,
+     "ttft_samples": 3416,
+     "completion_samples": 3416
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796747458
+  },
+  {
+   "scenario": "noisy_tenant",
+   "title": "One tenant at 20x its share",
+   "description": "tenant-03 (9.1% of normal traffic) sends 20 times its normal rate from t=25s to t=55s.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "noisy",
+     "label": "tenant-03 at 20x",
+     "start": 25,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 21000,
+    "success_rate_all": 0.591,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 156.414,
+    "rejected_at_admission": 2,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.463,
+    "ttft_p95_s": 0.827,
+    "ttft_p99_s": 1.016,
+    "completion_p50_s": 5.257,
+    "completion_p95_s": 13.57,
+    "completion_p99_s": 21.182,
+    "ttft_samples": 10949,
+    "completion_samples": 10949,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.888,
+    "tenant_ttft_p95_median_s": 0.829,
+    "tenant_success_rate_worst": 0.993,
+    "retry_amplification": 1.0,
+    "provider_calls": 14057.0,
+    "sessions_reaching_provider": 14057.0,
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "peak_rss_mb": 92.9,
+    "peak_buffered_mb": 0.05,
+    "peak_client_open_streams": 1674,
+    "peak_server_open_streams": 1195.0,
+    "loop_lag_max_s": 0.141,
+    "loop_lag_p99_s": 0.119,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 25,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.824,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25,
+    "breaker_closed_after_s": 0
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 25,
+     "offered": 2312,
+     "ok": 2312,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 2312
+     },
+     "ttft_p50_s": 0.46,
+     "ttft_p95_s": 0.824,
+     "ttft_p99_s": 1.004,
+     "completion_p50_s": 5.194,
+     "completion_p95_s": 14.009,
+     "completion_p99_s": 23.339,
+     "ttft_samples": 2312,
+     "completion_samples": 2312
+    },
+    "during": {
+     "from_s": 25,
+     "to_s": 55,
+     "offered": 4738,
+     "ok": 4738,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 4738
+     },
+     "ttft_p50_s": 0.47,
+     "ttft_p95_s": 0.835,
+     "ttft_p99_s": 1.017,
+     "completion_p50_s": 5.252,
+     "completion_p95_s": 13.397,
+     "completion_p99_s": 19.789,
+     "ttft_samples": 4738,
+     "completion_samples": 4738
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 3901,
+     "ok": 3899,
+     "success_rate": 0.999,
+     "rejected_at_admission": 2,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3899,
+      "rejected_429": 2
+     },
+     "ttft_p50_s": 0.457,
+     "ttft_p95_s": 0.818,
+     "ttft_p99_s": 1.026,
+     "completion_p50_s": 5.293,
+     "completion_p95_s": 13.653,
+     "completion_p99_s": 22.408,
+     "ttft_samples": 3899,
+     "completion_samples": 3899
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 399.0
+   },
+   "run_started_unix": 1796747568
+  },
+  {
+   "scenario": "noisy_tenant",
+   "title": "One tenant at 20x its share",
+   "description": "tenant-03 (9.1% of normal traffic) sends 20 times its normal rate from t=25s to t=55s.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "noisy",
+     "label": "tenant-03 at 20x",
+     "start": 25,
+     "end": 55
+    }
+   ],
+   "summary": {
+    "sessions_offered": 21000,
+    "success_rate_all": 0.953,
+    "success_rate_compliant": 0.969,
+    "ok_per_s": 151.6,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 339,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.882,
+    "ttft_p95_s": 9.285,
+    "ttft_p99_s": 12.848,
+    "completion_p50_s": 7.5,
+    "completion_p95_s": 19.393,
+    "completion_p99_s": 26.047,
+    "ttft_samples": 10612,
+    "completion_samples": 10612,
+    "jain_index": 0.517,
+    "tenant_ttft_p95_worst_s": 11.187,
+    "tenant_ttft_p95_median_s": 9.156,
+    "tenant_success_rate_worst": 0.958,
+    "retry_amplification": 16.655,
+    "provider_calls": 366294.0,
+    "sessions_reaching_provider": 21993.0,
+    "recovery_time_s": 14,
+    "recovered_within_run": true,
+    "peak_rss_mb": 226.2,
+    "peak_buffered_mb": 0.227,
+    "peak_client_open_streams": 6135,
+    "peak_server_open_streams": 4168.0,
+    "loop_lag_max_s": 0.466,
+    "loop_lag_p99_s": 0.466,
+    "metric_scrapes_failed": 19
+   },
+   "recovery": {
+    "fault_start_s": 25,
+    "fault_end_s": 55,
+    "reference_ttft_p95_s": 0.823,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 14,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 25
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 25,
+     "offered": 2312,
+     "ok": 2312,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 2312
+     },
+     "ttft_p50_s": 0.458,
+     "ttft_p95_s": 0.823,
+     "ttft_p99_s": 1.002,
+     "completion_p50_s": 5.148,
+     "completion_p95_s": 13.956,
+     "completion_p99_s": 23.49,
+     "ttft_samples": 2312,
+     "completion_samples": 2312
+    },
+    "during": {
+     "from_s": 25,
+     "to_s": 55,
+     "offered": 4738,
+     "ok": 4399,
+     "success_rate": 0.928,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 339,
+     "outcomes": {
+      "connect_error": 235,
+      "ok": 4399,
+      "timeout_ttft": 104
+     },
+     "ttft_p50_s": 2.638,
+     "ttft_p95_s": 11.225,
+     "ttft_p99_s": 14.061,
+     "completion_p50_s": 9.601,
+     "completion_p95_s": 21.526,
+     "completion_p99_s": 27.694,
+     "ttft_samples": 4399,
+     "completion_samples": 4399
+    },
+    "after": {
+     "from_s": 55,
+     "to_s": 80,
+     "offered": 3901,
+     "ok": 3901,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 3901
+     },
+     "ttft_p50_s": 0.912,
+     "ttft_p95_s": 7.595,
+     "ttft_p99_s": 10.484,
+     "completion_p50_s": 7.079,
+     "completion_p95_s": 17.941,
+     "completion_p99_s": 24.762,
+     "ttft_samples": 3901,
+     "completion_samples": 3901
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796747678
+  },
+  {
+   "scenario": "slow_consumer",
+   "title": "Slow-consumer clients",
+   "description": "From t=20s to t=60s, 8% of sessions request 2.4 MB of output and read from the socket once a second through a small receive buffer; a quarter of them stop reading entirely.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "slow",
+     "label": "8% slow or stalled clients",
+     "start": 20,
+     "end": 60
+    }
+   ],
+   "summary": {
+    "sessions_offered": 11487,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 164.071,
+    "rejected_at_admission": 2,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.458,
+    "ttft_p95_s": 0.83,
+    "ttft_p99_s": 1.047,
+    "completion_p50_s": 5.239,
+    "completion_p95_s": 13.673,
+    "completion_p99_s": 21.064,
+    "ttft_samples": 11485,
+    "completion_samples": 11485,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.879,
+    "tenant_ttft_p95_median_s": 0.827,
+    "tenant_success_rate_worst": 0.993,
+    "retry_amplification": 1.0,
+    "provider_calls": 13723.0,
+    "sessions_reaching_provider": 13723.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 132.4,
+    "peak_buffered_mb": 4.568,
+    "peak_client_open_streams": 1792,
+    "peak_server_open_streams": 1471.0,
+    "loop_lag_max_s": 0.123,
+    "loop_lag_p99_s": 0.056,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 571,
+    "outcomes": {
+     "client_gave_up": 147,
+     "slow_ok": 424
+    }
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 417.0
+   },
+   "run_started_unix": 1796748663
+  },
+  {
+   "scenario": "slow_consumer",
+   "title": "Slow-consumer clients",
+   "description": "From t=20s to t=60s, 8% of sessions request 2.4 MB of output and read from the socket once a second through a small receive buffer; a quarter of them stop reading entirely.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "slow",
+     "label": "8% slow or stalled clients",
+     "start": 20,
+     "end": 60
+    }
+   ],
+   "summary": {
+    "sessions_offered": 11487,
+    "success_rate_all": 1.0,
+    "success_rate_compliant": 1.0,
+    "ok_per_s": 164.1,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 0,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.475,
+    "ttft_p95_s": 0.873,
+    "ttft_p99_s": 1.128,
+    "completion_p50_s": 5.325,
+    "completion_p95_s": 13.904,
+    "completion_p99_s": 21.515,
+    "ttft_samples": 11487,
+    "completion_samples": 11487,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 0.946,
+    "tenant_ttft_p95_median_s": 0.864,
+    "tenant_success_rate_worst": 1.0,
+    "retry_amplification": 1.021,
+    "provider_calls": 14012.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 214.1,
+    "peak_buffered_mb": 176.394,
+    "peak_client_open_streams": 1885,
+    "peak_server_open_streams": 1677.0,
+    "loop_lag_max_s": 0.225,
+    "loop_lag_p99_s": 0.167,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 571,
+    "outcomes": {
+     "client_gave_up": 154,
+     "slow_ok": 417
+    }
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796748774
+  },
+  {
+   "scenario": "both_providers_down",
+   "title": "Both providers down",
+   "description": "Providers A and B both fail from t=30s to t=45s.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "outage",
+     "label": "providers A and B outage",
+     "start": 30,
+     "end": 45
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.699,
+    "success_rate_compliant": 0.699,
+    "ok_per_s": 120.429,
+    "rejected_at_admission": 2346,
+    "failed_before_first_chunk": 335,
+    "truncated_streams": 947,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.46,
+    "ttft_p95_s": 0.857,
+    "ttft_p99_s": 1.173,
+    "completion_p50_s": 5.05,
+    "completion_p95_s": 12.762,
+    "completion_p99_s": 19.757,
+    "ttft_samples": 9377,
+    "completion_samples": 8430,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 0.934,
+    "tenant_ttft_p95_median_s": 0.853,
+    "tenant_success_rate_worst": 0.656,
+    "retry_amplification": 1.06,
+    "provider_calls": 11973.0,
+    "sessions_reaching_provider": 11298.0,
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "peak_rss_mb": 98.4,
+    "peak_buffered_mb": 0.024,
+    "peak_client_open_streams": 1458,
+    "peak_server_open_streams": 1291.0,
+    "loop_lag_max_s": 0.049,
+    "loop_lag_p99_s": 0.04,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 45,
+    "reference_ttft_p95_s": 0.817,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 2,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 35,
+    "breaker_closed_after_s": 2
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 2391,
+     "success_rate": 0.696,
+     "rejected_at_admission": 0,
+     "truncated": 947,
+     "corrupted": 0,
+     "failed_before_first_chunk": 95,
+     "outcomes": {
+      "failed": 95,
+      "ok": 2391,
+      "truncated": 947
+     },
+     "ttft_p50_s": 0.457,
+     "ttft_p95_s": 0.817,
+     "ttft_p99_s": 1.002,
+     "completion_p50_s": 4.487,
+     "completion_p95_s": 10.464,
+     "completion_p99_s": 13.804,
+     "ttft_samples": 3338,
+     "completion_samples": 2391
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 45,
+     "offered": 2566,
+     "ok": 0,
+     "success_rate": 0.0,
+     "rejected_at_admission": 2326,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 240,
+     "outcomes": {
+      "failed": 227,
+      "rejected_503": 2326,
+      "shed": 13
+     },
+     "ttft_p50_s": null,
+     "ttft_p95_s": null,
+     "ttft_p99_s": null,
+     "completion_p50_s": null,
+     "completion_p95_s": null,
+     "completion_p99_s": null,
+     "ttft_samples": 0,
+     "completion_samples": 0
+    },
+    "after": {
+     "from_s": 45,
+     "to_s": 80,
+     "offered": 6059,
+     "ok": 6039,
+     "success_rate": 0.997,
+     "rejected_at_admission": 20,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 6039,
+      "rejected_429": 2,
+      "rejected_503": 18
+     },
+     "ttft_p50_s": 0.462,
+     "ttft_p95_s": 0.885,
+     "ttft_p99_s": 1.239,
+     "completion_p50_s": 5.346,
+     "completion_p95_s": 13.89,
+     "completion_p99_s": 21.754,
+     "ttft_samples": 6039,
+     "completion_samples": 6039
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 337.0
+   },
+   "run_started_unix": 1796748010
+  },
+  {
+   "scenario": "both_providers_down",
+   "title": "Both providers down",
+   "description": "Providers A and B both fail from t=30s to t=45s.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 80,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "outage",
+     "label": "providers A and B outage",
+     "start": 30,
+     "end": 45
+    }
+   ],
+   "summary": {
+    "sessions_offered": 12058,
+    "success_rate_all": 0.879,
+    "success_rate_compliant": 0.879,
+    "ok_per_s": 151.457,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 509,
+    "truncated_streams": 947,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.547,
+    "ttft_p95_s": 13.145,
+    "ttft_p99_s": 14.413,
+    "completion_p50_s": 6.274,
+    "completion_p95_s": 20.027,
+    "completion_p99_s": 25.78,
+    "ttft_samples": 11549,
+    "completion_samples": 10602,
+    "jain_index": 0.999,
+    "tenant_ttft_p95_worst_s": 13.745,
+    "tenant_ttft_p95_median_s": 13.034,
+    "tenant_success_rate_worst": 0.849,
+    "retry_amplification": 5.865,
+    "provider_calls": 80491.0,
+    "sessions_reaching_provider": 13725.0,
+    "recovery_time_s": 8,
+    "recovered_within_run": true,
+    "peak_rss_mb": 170.9,
+    "peak_buffered_mb": 0.038,
+    "peak_client_open_streams": 2991,
+    "peak_server_open_streams": 2804.0,
+    "loop_lag_max_s": 0.075,
+    "loop_lag_p99_s": 0.075,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": {
+    "fault_start_s": 30,
+    "fault_end_s": 45,
+    "reference_ttft_p95_s": 0.816,
+    "criterion": "first second after the fault ends from which, for 5 consecutive seconds of arrivals, success rate is at least 99% and TTFT p95 is at most 1.5x the pre-fault p95",
+    "recovery_time_s": 8,
+    "recovered_within_run": true,
+    "observed_after_fault_s": 35
+   },
+   "phases": {
+    "before": {
+     "from_s": 10,
+     "to_s": 30,
+     "offered": 3433,
+     "ok": 2391,
+     "success_rate": 0.696,
+     "rejected_at_admission": 0,
+     "truncated": 947,
+     "corrupted": 0,
+     "failed_before_first_chunk": 95,
+     "outcomes": {
+      "ok": 2391,
+      "timeout_ttft": 95,
+      "truncated": 947
+     },
+     "ttft_p50_s": 0.457,
+     "ttft_p95_s": 0.816,
+     "ttft_p99_s": 1.003,
+     "completion_p50_s": 4.493,
+     "completion_p95_s": 10.472,
+     "completion_p99_s": 13.804,
+     "ttft_samples": 3338,
+     "completion_samples": 2391
+    },
+    "during": {
+     "from_s": 30,
+     "to_s": 45,
+     "offered": 2566,
+     "ok": 2152,
+     "success_rate": 0.839,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 414,
+     "outcomes": {
+      "ok": 2152,
+      "timeout_ttft": 414
+     },
+     "ttft_p50_s": 9.433,
+     "ttft_p95_s": 14.441,
+     "ttft_p99_s": 15.044,
+     "completion_p50_s": 15.507,
+     "completion_p95_s": 25.37,
+     "completion_p99_s": 30.495,
+     "ttft_samples": 2152,
+     "completion_samples": 2152
+    },
+    "after": {
+     "from_s": 45,
+     "to_s": 80,
+     "offered": 6059,
+     "ok": 6059,
+     "success_rate": 1.0,
+     "rejected_at_admission": 0,
+     "truncated": 0,
+     "corrupted": 0,
+     "failed_before_first_chunk": 0,
+     "outcomes": {
+      "ok": 6059
+     },
+     "ttft_p50_s": 0.505,
+     "ttft_p95_s": 1.992,
+     "ttft_p99_s": 3.612,
+     "completion_p50_s": 5.621,
+     "completion_p95_s": 14.474,
+     "completion_p99_s": 22.421,
+     "ttft_samples": 6059,
+     "completion_samples": 6059
+    }
+   },
+   "slow_clients": {
+    "sessions": 0,
+    "outcomes": {}
+   },
+   "cancelling_clients": {
+    "sessions": 390,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796748120
+  },
+  {
+   "scenario": "combined_timeline",
+   "title": "All faults in sequence",
+   "description": "One 165 s run with each fault in turn: corrupt chunks, latency spike, slow consumers, noisy tenant, provider A outage.",
+   "system": "protected",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 165,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "malformed",
+     "label": "provider A corrupt chunks 1%",
+     "start": 15,
+     "end": 30
+    },
+    {
+     "kind": "latency",
+     "label": "provider A latency x8",
+     "start": 40,
+     "end": 58
+    },
+    {
+     "kind": "slow",
+     "label": "8% slow or stalled clients",
+     "start": 65,
+     "end": 85
+    },
+    {
+     "kind": "noisy",
+     "label": "tenant-03 at 20x",
+     "start": 92,
+     "end": 110
+    },
+    {
+     "kind": "outage",
+     "label": "provider A outage",
+     "start": 122,
+     "end": 142
+    }
+   ],
+   "summary": {
+    "sessions_offered": 31499,
+    "success_rate_all": 0.748,
+    "success_rate_compliant": 0.892,
+    "ok_per_s": 136.639,
+    "rejected_at_admission": 1609,
+    "failed_before_first_chunk": 947,
+    "truncated_streams": 0,
+    "corrupted_streams": 0,
+    "ttft_p50_s": 0.581,
+    "ttft_p95_s": 2.895,
+    "ttft_p99_s": 4.962,
+    "completion_p50_s": 6.518,
+    "completion_p95_s": 19.807,
+    "completion_p99_s": 28.118,
+    "ttft_samples": 21179,
+    "completion_samples": 21179,
+    "jain_index": 1.0,
+    "tenant_ttft_p95_worst_s": 3.226,
+    "tenant_ttft_p95_median_s": 2.868,
+    "tenant_success_rate_worst": 0.811,
+    "retry_amplification": 1.135,
+    "provider_calls": 29323.0,
+    "sessions_reaching_provider": 25828.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 111.6,
+    "peak_buffered_mb": 0.482,
+    "peak_client_open_streams": 2457,
+    "peak_server_open_streams": 2266.0,
+    "loop_lag_max_s": 0.458,
+    "loop_lag_p99_s": 0.345,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 253,
+    "outcomes": {
+     "client_gave_up": 51,
+     "slow_ok": 197,
+     "slow_rejected_503": 4,
+     "slow_shed": 1
+    }
+   },
+   "cancelling_clients": {
+    "sessions": 845,
+    "server_cancellations_counted": 755.0
+   },
+   "run_started_unix": 1796748229
+  },
+  {
+   "scenario": "combined_timeline",
+   "title": "All faults in sequence",
+   "description": "One 165 s run with each fault in turn: corrupt chunks, latency spike, slow consumers, noisy tenant, provider A outage.",
+   "system": "baseline",
+   "model": "scripted model (deterministic simulation)",
+   "duration_s": 165,
+   "measured_from_s": 10,
+   "windows": [
+    {
+     "kind": "malformed",
+     "label": "provider A corrupt chunks 1%",
+     "start": 15,
+     "end": 30
+    },
+    {
+     "kind": "latency",
+     "label": "provider A latency x8",
+     "start": 40,
+     "end": 58
+    },
+    {
+     "kind": "slow",
+     "label": "8% slow or stalled clients",
+     "start": 65,
+     "end": 85
+    },
+    {
+     "kind": "noisy",
+     "label": "tenant-03 at 20x",
+     "start": 92,
+     "end": 110
+    },
+    {
+     "kind": "outage",
+     "label": "provider A outage",
+     "start": 122,
+     "end": 142
+    }
+   ],
+   "summary": {
+    "sessions_offered": 31499,
+    "success_rate_all": 0.95,
+    "success_rate_compliant": 0.944,
+    "ok_per_s": 144.619,
+    "rejected_at_admission": 0,
+    "failed_before_first_chunk": 14,
+    "truncated_streams": 1103,
+    "corrupted_streams": 202,
+    "ttft_p50_s": 0.588,
+    "ttft_p95_s": 4.878,
+    "ttft_p99_s": 8.687,
+    "completion_p50_s": 6.401,
+    "completion_p95_s": 21.209,
+    "completion_p99_s": 29.075,
+    "ttft_samples": 23721,
+    "completion_samples": 22416,
+    "jain_index": 0.863,
+    "tenant_ttft_p95_worst_s": 5.046,
+    "tenant_ttft_p95_median_s": 4.889,
+    "tenant_success_rate_worst": 0.93,
+    "retry_amplification": 6.327,
+    "provider_calls": 214318.0,
+    "sessions_reaching_provider": 33874.0,
+    "recovery_time_s": null,
+    "recovered_within_run": null,
+    "peak_rss_mb": 220.0,
+    "peak_buffered_mb": 0.654,
+    "peak_client_open_streams": 4552,
+    "peak_server_open_streams": 4026.0,
+    "loop_lag_max_s": 0.435,
+    "loop_lag_p99_s": 0.246,
+    "metric_scrapes_failed": 0
+   },
+   "recovery": null,
+   "phases": {},
+   "slow_clients": {
+    "sessions": 253,
+    "outcomes": {
+     "client_gave_up": 51,
+     "slow_ok": 202
+    }
+   },
+   "cancelling_clients": {
+    "sessions": 845,
+    "server_cancellations_counted": 0.0
+   },
+   "run_started_unix": 1796748425
+  }
+ ]
+}

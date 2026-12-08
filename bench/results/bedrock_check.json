@@ -1,0 +1,1062 @@
+{
+ "label": "real model calls: Amazon Bedrock Converse stream (not a load test)",
+ "run_unix": 1796747225,
+ "region": "us-west-2",
+ "max_tokens": 160,
+ "concurrency": 2,
+ "total_requests": 20,
+ "ttft_definition": "HTTP request sent to first token event received, measured at the HTTP client through the full service path",
+ "cases": [
+  {
+   "case": "configured",
+   "description": "Primary and fallback as configured; nothing injected.",
+   "primary_model_id": "us.anthropic.claude-sonnet-4-6",
+   "fallback_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "requests": 10,
+   "completed": 10,
+   "ttft_min_s": 0.798,
+   "ttft_p50_s": 2.58,
+   "ttft_p95_s": 3.893,
+   "ttft_max_s": 3.893,
+   "total_p50_s": 3.495,
+   "total_max_s": 5.134,
+   "chunks_mean": 58.4,
+   "served_by": [
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+     "requests": 9,
+     "completed": 9,
+     "ttft_min_s": 1.982,
+     "ttft_p50_s": 2.586,
+     "ttft_p95_s": 3.893,
+     "ttft_max_s": 3.893,
+     "total_p50_s": 3.695,
+     "total_max_s": 5.134,
+     "chunks_mean": 56.3
+    },
+    {
+     "models": "us.anthropic.claude-sonnet-4-6",
+     "requests": 1,
+     "completed": 1,
+     "ttft_min_s": 0.798,
+     "ttft_p50_s": 0.798,
+     "ttft_p95_s": 0.798,
+     "ttft_max_s": 0.798,
+     "total_p50_s": 3.036,
+     "total_max_s": 3.036,
+     "chunks_mean": 77.0
+    }
+   ],
+   "failovers": 9,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 9,
+    "bedrock-primary:ok": 1,
+    "bedrock-primary:throttled": 9
+   },
+   "requests_detail": [
+    {
+     "request": 0,
+     "prompt": "List three checks an on-call engineer should run when an API's p95 latency doubles.",
+     "status": 200,
+     "ttft_s": 3.893,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-0",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 71,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 5.134,
+     "chunks": 71,
+     "text": "# Three Checks for Doubled P95 Latency\n\n1. **Database Performance**\n   - Check query execution times, slow query logs, and connection pool saturation\n   - Look for increased lock contention, missing indexes, or a sudden spike in query volume\n   - Verify if database CPU/memory usage has increased\n\n2. **Downstream Dependencies**\n   - Monitor latency of external services, APIs, or databases your service calls\n   - Check if timeouts or retries are occurring, which would inflate your p95\n   - Verify network connectivity and any recent deployments of dependent services\n\n3. **Resource Utilization & Deployment Changes**\n   - Review CPU, memory, and disk I/O on your servers for sat",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 1,
+     "prompt": "Explain in four sentences what a circuit breaker does in a service client.",
+     "status": 200,
+     "ttft_s": 3.667,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-1",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 50,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 4.486,
+     "chunks": 50,
+     "text": "# Circuit Breaker in a Service Client\n\nA circuit breaker is a design pattern that prevents a service client from repeatedly calling a failing service. It monitors the number of failed requests and \"trips\" (opens) when failures exceed a threshold, immediately rejecting new requests without calling the service. While the circuit is open, the client waits for a recovery period before attempting requests again. Once the service appears healthy, the circuit closes and normal operation resumes, protecting both the client and the failing service from cascading failures.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 2,
+     "prompt": "Give a short checklist for rolling back a bad deployment.",
+     "status": 200,
+     "ttft_s": 2.672,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-2",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 59,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.695,
+     "chunks": 59,
+     "text": "# Deployment Rollback Checklist\n\n- [ ] **Assess the impact** \u2013 Identify what's broken and how many users are affected\n- [ ] **Declare an incident** \u2013 Notify relevant teams (if not already done)\n- [ ] **Prepare rollback plan** \u2013 Confirm the previous stable version/commit\n- [ ] **Backup current state** \u2013 Save logs, metrics, and database state for post-mortem\n- [ ] **Execute rollback** \u2013 Revert code, database migrations, or infrastructure changes\n- [ ] **Verify stability** \u2013 Monitor key metrics, error rates, and user-facing functionality\n- [ ] **Communicate status** \u2013 Update stakeholders on rollback completion\n- [ ]",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 3,
+     "prompt": "Describe the difference between rate limiting and concurrency limiting in three sentences.",
+     "status": 200,
+     "ttft_s": 1.982,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-3",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 40,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 2.612,
+     "chunks": 40,
+     "text": "# Rate Limiting vs. Concurrency Limiting\n\n**Rate limiting** controls how many requests are allowed over a specific time period (e.g., 100 requests per minute), focusing on the frequency of operations. **Concurrency limiting** controls how many requests can be processed simultaneously at any given moment (e.g., maximum 10 parallel requests), focusing on the number of operations happening at once. In practice, rate limiting prevents overload by spreading requests over time, while concurrency limiting prevents overload by restricting simultaneous resource usage.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 4,
+     "prompt": "What is a retry budget and why does it prevent retry storms? Answer briefly.",
+     "status": 200,
+     "ttft_s": 2.371,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-4",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 67,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.495,
+     "chunks": 67,
+     "text": "# Retry Budget\n\nA **retry budget** is a mechanism that limits the number or rate of retries allowed within a given time window, typically expressed as a percentage of total requests or a maximum number of retries per second.\n\n## Why It Prevents Retry Storms\n\n1. **Caps retry volume** \u2013 Prevents unlimited retries from overwhelming a struggling service\n2. **Preserves resources** \u2013 Ensures the system doesn't waste bandwidth and compute on repeated failed attempts\n3. **Allows recovery time** \u2013 Gives the failing service breathing room to stabilize instead of being hammered with retries\n4. **Breaks feedback loops** \u2013 Stops cascading failures where retries themselves cause more failures\n\n**Example:** A retry budget of ",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 5,
+     "prompt": "List three checks an on-call engineer should run when an API's p95 latency doubles.",
+     "status": 200,
+     "ttft_s": 2.58,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-5",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 71,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.778,
+     "chunks": 71,
+     "text": "# Three Checks for Doubled P95 Latency\n\n1. **Database Performance**\n   - Check query execution times, slow query logs, and connection pool saturation\n   - Look for increased lock contention, missing indexes, or a sudden spike in query volume\n   - Verify if database CPU/memory usage has increased\n\n2. **Downstream Dependencies**\n   - Monitor latency of external services, APIs, or databases your service calls\n   - Check if timeouts or retries are occurring, which would inflate your p95\n   - Verify network connectivity and any recent deployments of dependent services\n\n3. **Resource Utilization & Deployment Changes**\n   - Review CPU, memory, and disk I/O on your servers for sat",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 6,
+     "prompt": "Explain in four sentences what a circuit breaker does in a service client.",
+     "status": 200,
+     "ttft_s": 2.586,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-6",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 50,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.277,
+     "chunks": 50,
+     "text": "# Circuit Breaker in a Service Client\n\nA circuit breaker is a design pattern that prevents a service client from repeatedly calling a failing service. It monitors the number of failed requests and \"trips\" (opens) when failures exceed a threshold, immediately rejecting new requests without calling the service. While the circuit is open, the client waits for a recovery period before attempting requests again. Once the service appears healthy, the circuit closes and normal operation resumes, protecting both the client and the failing service from cascading failures.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 7,
+     "prompt": "Give a short checklist for rolling back a bad deployment.",
+     "status": 200,
+     "ttft_s": 2.838,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-7",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 59,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 5.039,
+     "chunks": 59,
+     "text": "# Deployment Rollback Checklist\n\n- [ ] **Assess the impact** \u2013 Identify what's broken and how many users are affected\n- [ ] **Declare an incident** \u2013 Notify relevant teams (if not already done)\n- [ ] **Prepare rollback plan** \u2013 Confirm the previous stable version/commit\n- [ ] **Backup current state** \u2013 Save logs, metrics, and database state for post-mortem\n- [ ] **Execute rollback** \u2013 Revert code, database migrations, or infrastructure changes\n- [ ] **Verify stability** \u2013 Monitor key metrics, error rates, and user-facing functionality\n- [ ] **Communicate status** \u2013 Update stakeholders on rollback completion\n- [ ]",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 8,
+     "prompt": "Describe the difference between rate limiting and concurrency limiting in three sentences.",
+     "status": 200,
+     "ttft_s": 2.388,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-8",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 40,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.046,
+     "chunks": 40,
+     "text": "# Rate Limiting vs. Concurrency Limiting\n\n**Rate limiting** controls how many requests are allowed over a specific time period (e.g., 100 requests per minute), focusing on the frequency of operations. **Concurrency limiting** controls how many requests can be processed simultaneously at any given moment (e.g., maximum 10 parallel requests), focusing on the number of operations happening at once. In practice, rate limiting prevents overload by spreading requests over time, while concurrency limiting prevents overload by restricting simultaneous resource usage.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 9,
+     "prompt": "What is a retry budget and why does it prevent retry storms? Answer briefly.",
+     "status": 200,
+     "ttft_s": 0.798,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-9",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "done": {
+        "chunks": 77,
+        "providers": [
+         "bedrock-primary"
+        ],
+        "attempts": 1
+       }
+      }
+     ],
+     "total_s": 3.036,
+     "chunks": 77,
+     "text": "## Retry Budget\n\nA **retry budget** is a limit on the *ratio* of retry requests to original requests a service can make (e.g., retries cannot exceed 10% of total traffic).\n\n### Why It Prevents Retry Storms\n\nWithout a budget, failures cause retries, which increase load, which cause more failures, which trigger more retries \u2014 a cascading amplification loop.\n\nA retry budget **caps the total retry volume**, so:\n- Under high failure rates, retries are **shed rather than amplified**\n- A service handling 1,000 req/s can only add ~100 retry req/s (at 10%), not 1,000+\n- The system degrades gracefully instead of",
+     "completed": true,
+     "providers": [
+      "bedrock-primary"
+     ],
+     "failovers": [],
+     "served_by_models": [
+      "us.anthropic.claude-sonnet-4-6"
+     ]
+    }
+   ]
+  },
+  {
+   "case": "fallback_as_primary",
+   "description": "The fallback model serving as primary; nothing injected.",
+   "primary_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "fallback_model_id": "us.amazon.nova-lite-v1:0",
+   "requests": 6,
+   "completed": 6,
+   "ttft_min_s": 1.142,
+   "ttft_p50_s": 1.197,
+   "ttft_p95_s": 2.933,
+   "ttft_max_s": 2.933,
+   "total_p50_s": 2.246,
+   "total_max_s": 3.54,
+   "chunks_mean": 42.3,
+   "served_by": [
+    {
+     "models": "us.amazon.nova-lite-v1:0",
+     "requests": 2,
+     "completed": 2,
+     "ttft_min_s": 2.832,
+     "ttft_p50_s": 2.832,
+     "ttft_p95_s": 2.933,
+     "ttft_max_s": 2.933,
+     "total_p50_s": 3.39,
+     "total_max_s": 3.54,
+     "chunks_mean": 17.0
+    },
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+     "requests": 4,
+     "completed": 4,
+     "ttft_min_s": 1.142,
+     "ttft_p50_s": 1.177,
+     "ttft_p95_s": 1.278,
+     "ttft_max_s": 1.278,
+     "total_p50_s": 1.974,
+     "total_max_s": 2.332,
+     "chunks_mean": 55.0
+    }
+   ],
+   "failovers": 2,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 2,
+    "bedrock-primary:ok": 4,
+    "bedrock-primary:throttled": 2
+   },
+   "requests_detail": [
+    {
+     "request": 100,
+     "prompt": "List three checks an on-call engineer should run when an API's p95 latency doubles.",
+     "status": 200,
+     "ttft_s": 1.142,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-100",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "done": {
+        "chunks": 71,
+        "providers": [
+         "bedrock-primary"
+        ],
+        "attempts": 1
+       }
+      }
+     ],
+     "total_s": 2.332,
+     "chunks": 71,
+     "text": "# Three Checks for Doubled P95 Latency\n\n1. **Database Performance**\n   - Check query execution times, slow query logs, and connection pool saturation\n   - Look for increased lock contention, missing indexes, or a sudden spike in query volume\n   - Verify if database CPU/memory usage has increased\n\n2. **Downstream Dependencies**\n   - Monitor latency of external services, APIs, or databases your service calls\n   - Check if timeouts or retries are occurring, which would inflate your p95\n   - Verify network connectivity and any recent deployments of dependent services\n\n3. **Resource Utilization & Deployment Changes**\n   - Review CPU, memory, and disk I/O on your servers for sat",
+     "completed": true,
+     "providers": [
+      "bedrock-primary"
+     ],
+     "failovers": [],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 101,
+     "prompt": "Explain in four sentences what a circuit breaker does in a service client.",
+     "status": 200,
+     "ttft_s": 1.177,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-101",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "done": {
+        "chunks": 50,
+        "providers": [
+         "bedrock-primary"
+        ],
+        "attempts": 1
+       }
+      }
+     ],
+     "total_s": 1.974,
+     "chunks": 50,
+     "text": "# Circuit Breaker in a Service Client\n\nA circuit breaker is a design pattern that prevents a service client from repeatedly calling a failing service. It monitors the number of failed requests and \"trips\" (opens) when failures exceed a threshold, immediately rejecting new requests without calling the service. While the circuit is open, the client waits for a recovery period before attempting requests again. Once the service appears healthy, the circuit closes and normal operation resumes, protecting both the client and the failing service from cascading failures.",
+     "completed": true,
+     "providers": [
+      "bedrock-primary"
+     ],
+     "failovers": [],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 102,
+     "prompt": "Give a short checklist for rolling back a bad deployment.",
+     "status": 200,
+     "ttft_s": 1.197,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-102",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "done": {
+        "chunks": 59,
+        "providers": [
+         "bedrock-primary"
+        ],
+        "attempts": 1
+       }
+      }
+     ],
+     "total_s": 2.246,
+     "chunks": 59,
+     "text": "# Deployment Rollback Checklist\n\n- [ ] **Assess the impact** \u2013 Identify what's broken and how many users are affected\n- [ ] **Declare an incident** \u2013 Notify relevant teams (if not already done)\n- [ ] **Prepare rollback plan** \u2013 Confirm the previous stable version/commit\n- [ ] **Backup current state** \u2013 Save logs, metrics, and database state for post-mortem\n- [ ] **Execute rollback** \u2013 Revert code, database migrations, or infrastructure changes\n- [ ] **Verify stability** \u2013 Monitor key metrics, error rates, and user-facing functionality\n- [ ] **Communicate status** \u2013 Update stakeholders on rollback completion\n- [ ]",
+     "completed": true,
+     "providers": [
+      "bedrock-primary"
+     ],
+     "failovers": [],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 103,
+     "prompt": "Describe the difference between rate limiting and concurrency limiting in three sentences.",
+     "status": 200,
+     "ttft_s": 1.278,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-103",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "done": {
+        "chunks": 40,
+        "providers": [
+         "bedrock-primary"
+        ],
+        "attempts": 1
+       }
+      }
+     ],
+     "total_s": 1.882,
+     "chunks": 40,
+     "text": "# Rate Limiting vs. Concurrency Limiting\n\n**Rate limiting** controls how many requests are allowed over a specific time period (e.g., 100 requests per minute), focusing on the frequency of operations. **Concurrency limiting** controls how many requests can be processed simultaneously at any given moment (e.g., maximum 10 parallel requests), focusing on the number of operations happening at once. In practice, rate limiting prevents overload by spreading requests over time, while concurrency limiting prevents overload by restricting simultaneous resource usage.",
+     "completed": true,
+     "providers": [
+      "bedrock-primary"
+     ],
+     "failovers": [],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+     ]
+    },
+    {
+     "request": 104,
+     "prompt": "What is a retry budget and why does it prevent retry storms? Answer briefly.",
+     "status": 200,
+     "ttft_s": 2.832,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-104",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 16,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.39,
+     "chunks": 16,
+     "text": "A retry budget limits the number of retries for a failed operation, preventing excessive attempts that can overwhelm systems, thus avoiding retry storms.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.amazon.nova-lite-v1:0"
+     ]
+    },
+    {
+     "request": 105,
+     "prompt": "List three checks an on-call engineer should run when an API's p95 latency doubles.",
+     "status": 200,
+     "ttft_s": 2.933,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-105",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 18,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.54,
+     "chunks": 18,
+     "text": "1. Check recent deployment logs for changes.\n2. Review monitoring dashboards for spikes in error rates or resource usage.\n3. Inspect API logs for unusual patterns or errors.",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.amazon.nova-lite-v1:0"
+     ]
+    }
+   ]
+  },
+  {
+   "case": "forced_mid_stream_failover",
+   "description": "Primary stream cut after 4 chunks by a test wrapper; the router resumes on the second model. Both model calls are real.",
+   "primary_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "fallback_model_id": "us.amazon.nova-lite-v1:0",
+   "requests": 4,
+   "completed": 4,
+   "ttft_min_s": 0.708,
+   "ttft_p50_s": 1.206,
+   "ttft_p95_s": 2.661,
+   "ttft_max_s": 2.661,
+   "total_p50_s": 3.403,
+   "total_max_s": 4.279,
+   "chunks_mean": 50.8,
+   "served_by": [
+    {
+     "models": "us.amazon.nova-lite-v1:0",
+     "requests": 1,
+     "completed": 1,
+     "ttft_min_s": 2.661,
+     "ttft_p50_s": 2.661,
+     "ttft_p95_s": 2.661,
+     "ttft_max_s": 2.661,
+     "total_p50_s": 3.805,
+     "total_max_s": 3.805,
+     "chunks_mean": 59.0
+    },
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0 then us.amazon.nova-lite-v1:0",
+     "requests": 3,
+     "completed": 3,
+     "ttft_min_s": 0.708,
+     "ttft_p50_s": 1.206,
+     "ttft_p95_s": 2.417,
+     "ttft_max_s": 2.417,
+     "total_p50_s": 3.403,
+     "total_max_s": 4.279,
+     "chunks_mean": 48.0
+    }
+   ],
+   "failovers": 4,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 4,
+    "bedrock-primary:reset": 3,
+    "bedrock-primary:throttled": 1
+   },
+   "requests_detail": [
+    {
+     "request": 200,
+     "prompt": "List three checks an on-call engineer should run when an API's p95 latency doubles.",
+     "status": 200,
+     "ttft_s": 1.206,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-200",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 4
+       }
+      },
+      {
+       "done": {
+        "chunks": 72,
+        "providers": [
+         "bedrock-primary",
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.403,
+     "chunks": 72,
+     "text": "# Three Checks for DoubledAPI p95 Latency:\n\n1. **Monitor System Metrics**: Check for spikes in CPU, memory, or network usage on the API servers and related services. Look for any anomalies that could indicate resource contention or bottlenecks.\n\n2. **Review Logs for Errors**: Examine recent logs for any error messages or warnings that correlate with the time the latency issue began. Pay attention to database queries, third-party service calls, and any middleware involved.\n\n3. **Analyze Traffic Patterns**: Investigate if there has been an increase in API request volume or changes in the request patterns. Use analytics tools to compare current traffic against historical data to identify any unusual activity.",
+     "completed": true,
+     "providers": [
+      "bedrock-primary",
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 4
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "us.amazon.nova-lite-v1:0"
+     ]
+    },
+    {
+     "request": 201,
+     "prompt": "Explain in four sentences what a circuit breaker does in a service client.",
+     "status": 200,
+     "ttft_s": 2.417,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-201",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 4
+       }
+      },
+      {
+       "done": {
+        "chunks": 40,
+        "providers": [
+         "bedrock-primary",
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 4.279,
+     "chunks": 40,
+     "text": "# Circuit Breaker in a Service Client\n\nA circuit breaker isa monitoring mechanism that prevents a service client from attempting to execute an operation that is likely to fail. It does this by stopping the execution and allowing the system to recover. If the service becomes available again, the circuit breaker allows the client to try the operation once more. This helps in maintaining the stability and resilience of the application.",
+     "completed": true,
+     "providers": [
+      "bedrock-primary",
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 4
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "us.amazon.nova-lite-v1:0"
+     ]
+    },
+    {
+     "request": 202,
+     "prompt": "Give a short checklist for rolling back a bad deployment.",
+     "status": 200,
+     "ttft_s": 2.661,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-202",
+        "provider": "bedrock-fallback",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 0
+       }
+      },
+      {
+       "done": {
+        "chunks": 59,
+        "providers": [
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 3.805,
+     "chunks": 59,
+     "text": "### Checklist for Rolling Back a Bad Deployment\n\n1. **Identify the Issue**\n   - Confirm the problem caused by the bad deployment.\n\n2. **Notify Team**\n   - Inform relevant team members about the rollback plan.\n\n3. **Document Current State**\n   - Take notes on the current deployment status and issues.\n\n4. **Access Previous Version**\n   - Ensure the previous stable version is accessible.\n\n5. **Rollback Deployment**\n   - Deploy the previous stable version.\n\n6. **Monitor System**\n   - Observe the system for any anomalies post-rollback.\n\n7. **Verify Functionality**\n   - Confirm that the system is functioning correctly.\n\n8. **Communicate Resolution**\n   - Inform stakeholders that the issue has been resolved.\n\n9. **Post-Mortem Analysis**\n   -",
+     "completed": true,
+     "providers": [
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 0
+      }
+     ],
+     "served_by_models": [
+      "us.amazon.nova-lite-v1:0"
+     ]
+    },
+    {
+     "request": 203,
+     "prompt": "Describe the difference between rate limiting and concurrency limiting in three sentences.",
+     "status": 200,
+     "ttft_s": 0.708,
+     "events": [
+      {
+       "meta": {
+        "session_id": "bedrock-check-203",
+        "provider": "bedrock-primary",
+        "queue_wait_ms": 0.0
+       }
+      },
+      {
+       "failover": {
+        "from": "bedrock-primary",
+        "to": "bedrock-fallback",
+        "resumed_at": 4
+       }
+      },
+      {
+       "done": {
+        "chunks": 32,
+        "providers": [
+         "bedrock-primary",
+         "bedrock-fallback"
+        ],
+        "attempts": 2
+       }
+      }
+     ],
+     "total_s": 2.458,
+     "chunks": 32,
+     "text": "# Rate Limiting vs. Concurrency Limiting\n\n**Rate limiting** controls how many requests areallowed per unit of time, ensuring a system isn't overwhelmed by too many requests. **Concurrency limiting**, on the other hand, restricts the number of simultaneous requests that can be processed, preventing resource exhaustion by limiting parallel execution. While rate limiting focuses on time intervals, concurrency limiting focuses on the number of concurrent operations.",
+     "completed": true,
+     "providers": [
+      "bedrock-primary",
+      "bedrock-fallback"
+     ],
+     "failovers": [
+      {
+       "from": "bedrock-primary",
+       "to": "bedrock-fallback",
+       "resumed_at": 4
+      }
+     ],
+     "served_by_models": [
+      "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "us.amazon.nova-lite-v1:0"
+     ]
+    }
+   ]
+  }
+ ]
+}

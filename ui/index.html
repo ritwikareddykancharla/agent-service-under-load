@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent session service under provider faults: load-test report</title>
+<meta name="description" content="Recorded load runs of a multi-tenant streaming agent service against a naive baseline, with provider outage, latency spike, corrupt chunks, a flooding tenant and slow clients injected.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="masthead-row">
+      <p class="doc-kind">Load-test report</p>
+      <button id="theme" class="quiet-button" type="button" aria-label="Switch between light and dark theme">Dark theme</button>
+    </div>
+    <h1>Agent session service under provider faults</h1>
+    <p class="lede">A multi-tenant service that streams agent sessions over server-sent events and keeps serving when its model provider fails. Each fault below was injected into a recorded run of about 175 new sessions per second from 20 tenants, once against the service and once against a naive baseline with no queue limits, no tenant limits, no circuit breaker and unbounded retries.</p>
+    <p class="provenance" id="provenance">Loading recorded results.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="run" aria-labelledby="run-h">
+    <div class="section-head">
+      <h2 id="run-h">Recorded run</h2>
+      <p>Pick a fault. Both systems replayed the same seeded workload; shaded bands mark when the fault was active.</p>
+    </div>
+    <div class="controls" role="group" aria-label="Run filters">
+      <label class="field">Fault
+        <select id="scenario"></select>
+      </label>
+      <div class="field">Latency percentile
+        <div class="segmented" id="pct" role="radiogroup" aria-label="Latency percentile">
+          <button type="button" role="radio" data-p="p50" aria-checked="false">p50</button>
+          <button type="button" role="radio" data-p="p95" aria-checked="true">p95</button>
+          <button type="button" role="radio" data-p="p99" aria-checked="false">p99</button>
+        </div>
+      </div>
+      <ul class="legend" aria-label="Series">
+        <li><span class="key key-protected"></span>Service</li>
+        <li><span class="key key-baseline"></span>Naive baseline</li>
+        <li><span class="key key-arrivals"></span>Arrivals</li>
+        <li><span class="key key-fault"></span>Fault active</li>
+      </ul>
+    </div>
+    <p class="scenario-note" id="scenario-note"></p>
+    <div class="timeline" id="timeline" tabindex="0" aria-label="Timeline of the recorded run. Use left and right arrow keys to move the readout.">
+      <div class="tooltip" id="tip" hidden></div>
+    </div>
+    <div class="readouts" id="readouts"></div>
+  </section>
+
+  <section id="results" aria-labelledby="results-h">
+    <div class="section-head">
+      <h2 id="results-h">Results against the baseline</h2>
+      <p>One pair of rows per fault. Figures cover sessions arriving after a 10 s warm-up from tenants that stayed within their limits; clients that the scenario makes slow or that cancel on purpose are counted separately.</p>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Results table, scrolls horizontally">
+      <table id="results-table"></table>
+    </div>
+    <p class="footnote" id="results-note"></p>
+  </section>
+
+  <section id="fairness" aria-labelledby="fair-h">
+    <div class="section-head">
+      <h2 id="fair-h">Fairness across tenants</h2>
+      <p id="fair-sub">Per tenant, for the fault selected above. Tenants are listed from largest to smallest share of traffic.</p>
+    </div>
+    <div class="fair-grid">
+      <figure>
+        <figcaption>Sessions completed as a share of the tenant's entitled sessions</figcaption>
+        <div id="fair-served" class="dotplot"></div>
+      </figure>
+      <figure>
+        <figcaption>Time to first token, p95, seconds</figcaption>
+        <div id="fair-ttft" class="dotplot"></div>
+      </figure>
+    </div>
+    <p class="footnote">Entitled sessions are the tenant's arrivals, capped each second at its provisioned rate. Jain's index is computed over the left-hand values: 1.0 means every tenant received the same share of what it was entitled to.</p>
+  </section>
+
+  <section id="architecture" aria-labelledby="arch-h">
+    <div class="section-head">
+      <h2 id="arch-h">How a session moves through the service</h2>
+      <p>Black arrows are the request path. Red dashed arrows are what happens when a provider fails and when it comes back.</p>
+    </div>
+    <div class="arch-scroll" tabindex="0" role="region" aria-label="Architecture diagram, scrolls horizontally on small screens">
+      <img src="architecture.svg" alt="Architecture drawing: clients, HTTP front end, admission, fair scheduler, provider router, providers A and B, session buffer, circuit breakers; failure and recovery path in red dashed lines" style="display:block;width:100%;min-width:760px;height:auto;background:#fff;border-radius:6px">
+    </div>
+  </section>
+
+  <section id="bedrock" aria-labelledby="bedrock-h">
+    <div class="section-head">
+      <h2 id="bedrock-h">Real provider check</h2>
+      <p>A separate, small run through the same service with Amazon Bedrock as the provider. It shows the real provider path works end to end; it is not a load test and is not part of the tables above.</p>
+    </div>
+    <div id="bedrock-body" class="bedrock"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p id="method"></p>
+  <p>Source, benchmark runner and dataset: see the repository README. Every figure on this page is read from <a href="data/results.json">data/results.json</a> and the per-run files next to it, which the benchmark runner writes.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

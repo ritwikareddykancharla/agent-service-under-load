@@ -1,0 +1,38 @@
+# Not built or tested on the development machine (Docker was not installed there).
+services:
+  # Main service with simulated providers. UI at http://localhost:8000/
+  service:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SERVICE_MODE: protected
+      PROVIDERS: scripted
+      ENABLE_FAULT_ADMIN: "1"   # exposes POST /admin/faults; leave off outside test setups
+
+  # Naive baseline on the same image, for side-by-side comparison.
+  baseline:
+    build: .
+    ports:
+      - "8001:8000"
+    environment:
+      SERVICE_MODE: baseline
+      PROVIDERS: scripted
+      ENABLE_FAULT_ADMIN: "1"
+
+  # Same service against Amazon Bedrock. Start with: docker compose --profile bedrock up bedrock
+  bedrock:
+    build: .
+    profiles: ["bedrock"]
+    ports:
+      - "8002:8000"
+    environment:
+      SERVICE_MODE: protected
+      PROVIDERS: bedrock
+      TENANTS_FILE: ""
+      AWS_REGION: ${AWS_REGION:-us-west-2}
+      AWS_PROFILE: ${AWS_PROFILE:-default}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-us.anthropic.claude-sonnet-4-6}
+      BEDROCK_FALLBACK_MODEL_ID: ${BEDROCK_FALLBACK_MODEL_ID:-us.anthropic.claude-haiku-4-5-20251001-v1:0}
+    volumes:
+      - ${HOME}/.aws:/root/.aws:ro

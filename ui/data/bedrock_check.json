@@ -1,0 +1,152 @@
+{
+ "label": "real model calls: Amazon Bedrock Converse stream (not a load test)",
+ "run_unix": 1796747225,
+ "region": "us-west-2",
+ "max_tokens": 160,
+ "concurrency": 2,
+ "total_requests": 20,
+ "ttft_definition": "HTTP request sent to first token event received, measured at the HTTP client through the full service path",
+ "cases": [
+  {
+   "case": "configured",
+   "description": "Primary and fallback as configured; nothing injected.",
+   "primary_model_id": "us.anthropic.claude-sonnet-4-6",
+   "fallback_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "requests": 10,
+   "completed": 10,
+   "ttft_min_s": 0.798,
+   "ttft_p50_s": 2.58,
+   "ttft_p95_s": 3.893,
+   "ttft_max_s": 3.893,
+   "total_p50_s": 3.495,
+   "total_max_s": 5.134,
+   "chunks_mean": 58.4,
+   "served_by": [
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+     "requests": 9,
+     "completed": 9,
+     "ttft_min_s": 1.982,
+     "ttft_p50_s": 2.586,
+     "ttft_p95_s": 3.893,
+     "ttft_max_s": 3.893,
+     "total_p50_s": 3.695,
+     "total_max_s": 5.134,
+     "chunks_mean": 56.3
+    },
+    {
+     "models": "us.anthropic.claude-sonnet-4-6",
+     "requests": 1,
+     "completed": 1,
+     "ttft_min_s": 0.798,
+     "ttft_p50_s": 0.798,
+     "ttft_p95_s": 0.798,
+     "ttft_max_s": 0.798,
+     "total_p50_s": 3.036,
+     "total_max_s": 3.036,
+     "chunks_mean": 77.0
+    }
+   ],
+   "failovers": 9,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 9,
+    "bedrock-primary:ok": 1,
+    "bedrock-primary:throttled": 9
+   }
+  },
+  {
+   "case": "fallback_as_primary",
+   "description": "The fallback model serving as primary; nothing injected.",
+   "primary_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "fallback_model_id": "us.amazon.nova-lite-v1:0",
+   "requests": 6,
+   "completed": 6,
+   "ttft_min_s": 1.142,
+   "ttft_p50_s": 1.197,
+   "ttft_p95_s": 2.933,
+   "ttft_max_s": 2.933,
+   "total_p50_s": 2.246,
+   "total_max_s": 3.54,
+   "chunks_mean": 42.3,
+   "served_by": [
+    {
+     "models": "us.amazon.nova-lite-v1:0",
+     "requests": 2,
+     "completed": 2,
+     "ttft_min_s": 2.832,
+     "ttft_p50_s": 2.832,
+     "ttft_p95_s": 2.933,
+     "ttft_max_s": 2.933,
+     "total_p50_s": 3.39,
+     "total_max_s": 3.54,
+     "chunks_mean": 17.0
+    },
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+     "requests": 4,
+     "completed": 4,
+     "ttft_min_s": 1.142,
+     "ttft_p50_s": 1.177,
+     "ttft_p95_s": 1.278,
+     "ttft_max_s": 1.278,
+     "total_p50_s": 1.974,
+     "total_max_s": 2.332,
+     "chunks_mean": 55.0
+    }
+   ],
+   "failovers": 2,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 2,
+    "bedrock-primary:ok": 4,
+    "bedrock-primary:throttled": 2
+   }
+  },
+  {
+   "case": "forced_mid_stream_failover",
+   "description": "Primary stream cut after 4 chunks by a test wrapper; the router resumes on the second model. Both model calls are real.",
+   "primary_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+   "fallback_model_id": "us.amazon.nova-lite-v1:0",
+   "requests": 4,
+   "completed": 4,
+   "ttft_min_s": 0.708,
+   "ttft_p50_s": 1.206,
+   "ttft_p95_s": 2.661,
+   "ttft_max_s": 2.661,
+   "total_p50_s": 3.403,
+   "total_max_s": 4.279,
+   "chunks_mean": 50.8,
+   "served_by": [
+    {
+     "models": "us.amazon.nova-lite-v1:0",
+     "requests": 1,
+     "completed": 1,
+     "ttft_min_s": 2.661,
+     "ttft_p50_s": 2.661,
+     "ttft_p95_s": 2.661,
+     "ttft_max_s": 2.661,
+     "total_p50_s": 3.805,
+     "total_max_s": 3.805,
+     "chunks_mean": 59.0
+    },
+    {
+     "models": "us.anthropic.claude-haiku-4-5-20251001-v1:0 then us.amazon.nova-lite-v1:0",
+     "requests": 3,
+     "completed": 3,
+     "ttft_min_s": 0.708,
+     "ttft_p50_s": 1.206,
+     "ttft_p95_s": 2.417,
+     "ttft_max_s": 2.417,
+     "total_p50_s": 3.403,
+     "total_max_s": 4.279,
+     "chunks_mean": 48.0
+    }
+   ],
+   "failovers": 4,
+   "provider_attempts_by_result": {
+    "bedrock-fallback:ok": 4,
+    "bedrock-primary:reset": 3,
+    "bedrock-primary:throttled": 1
+   }
+  }
+ ]
+}

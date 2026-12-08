@@ -1,0 +1,43 @@
+[project]
+name = "agent-service-under-load"
+version = "0.1.0"
+description = "Multi-tenant streaming agent session service with admission control, fair scheduling and provider failover, plus a naive baseline and a fault-injection load benchmark."
+authors = [
+    { name = "Ritwika Kancharla", email = "ritwikareddykancharla@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.44.20",
+    "botocore[crt]>=1.44.20",
+    "fastapi>=0.165.2",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv.build-backend]
+module-name = "agent_service"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+ignore = ["E501", "ASYNC109", "ASYNC110", "ASYNC230"]

@@ -1,0 +1,212 @@
+{
+  "meta": {
+    "generator": "bench/gen_workload.py",
+    "args": {
+      "seed": 20261208,
+      "tenants": 20,
+      "zipf": 0.9,
+      "rate": 175.0,
+      "duration": 170.0,
+      "ramp": 5.0,
+      "headroom": 1.6,
+      "noisy_rank": 3,
+      "noisy_factor": 20.0,
+      "noisy_duration": 30.0
+    },
+    "tenant_shares": {
+      "tenant-01": 0.24413,
+      "tenant-02": 0.13083,
+      "tenant-03": 0.09083,
+      "tenant-04": 0.07011,
+      "tenant-05": 0.05735,
+      "tenant-06": 0.04867,
+      "tenant-07": 0.04237,
+      "tenant-08": 0.03757,
+      "tenant-09": 0.03379,
+      "tenant-10": 0.03073,
+      "tenant-11": 0.02821,
+      "tenant-12": 0.02608,
+      "tenant-13": 0.02427,
+      "tenant-14": 0.0227,
+      "tenant-15": 0.02134,
+      "tenant-16": 0.02013,
+      "tenant-17": 0.01906,
+      "tenant-18": 0.01811,
+      "tenant-19": 0.01725,
+      "tenant-20": 0.01647
+    },
+    "noisy_tenant": "tenant-03",
+    "base_sessions": 29365,
+    "noisy_extra_sessions": 8942,
+    "fields": {
+      "id": "session id",
+      "t": "arrival time, seconds from run start",
+      "tenant": "tenant id",
+      "max_tokens": "requested output tokens (8 tokens per streamed chunk)",
+      "u": "uniform draw in [0,1) used to assign client behaviour",
+      "k": "chunks after which a cancelling client disconnects"
+    }
+  },
+  "tenants": [
+    {
+      "tenant_id": "tenant-01",
+      "rate_limit_rps": 68.36,
+      "burst": 136.72,
+      "max_concurrency": 547,
+      "max_queued": 137,
+      "weight": 68.36
+    },
+    {
+      "tenant_id": "tenant-02",
+      "rate_limit_rps": 36.63,
+      "burst": 73.26,
+      "max_concurrency": 294,
+      "max_queued": 74,
+      "weight": 36.63
+    },
+    {
+      "tenant_id": "tenant-03",
+      "rate_limit_rps": 25.43,
+      "burst": 50.86,
+      "max_concurrency": 204,
+      "max_queued": 51,
+      "weight": 25.43
+    },
+    {
+      "tenant_id": "tenant-04",
+      "rate_limit_rps": 19.63,
+      "burst": 39.26,
+      "max_concurrency": 158,
+      "max_queued": 40,
+      "weight": 19.63
+    },
+    {
+      "tenant_id": "tenant-05",
+      "rate_limit_rps": 16.06,
+      "burst": 32.12,
+      "max_concurrency": 129,
+      "max_queued": 33,
+      "weight": 16.06
+    },
+    {
+      "tenant_id": "tenant-06",
+      "rate_limit_rps": 13.63,
+      "burst": 27.26,
+      "max_concurrency": 110,
+      "max_queued": 28,
+      "weight": 13.63
+    },
+    {
+      "tenant_id": "tenant-07",
+      "rate_limit_rps": 11.86,
+      "burst": 23.72,
+      "max_concurrency": 95,
+      "max_queued": 24,
+      "weight": 11.86
+    },
+    {
+      "tenant_id": "tenant-08",
+      "rate_limit_rps": 10.52,
+      "burst": 21.04,
+      "max_concurrency": 85,
+      "max_queued": 22,
+      "weight": 10.52
+    },
+    {
+      "tenant_id": "tenant-09",
+      "rate_limit_rps": 9.46,
+      "burst": 18.92,
+      "max_concurrency": 76,
+      "max_queued": 19,
+      "weight": 9.46
+    },
+    {
+      "tenant_id": "tenant-10",
+      "rate_limit_rps": 8.61,
+      "burst": 17.22,
+      "max_concurrency": 69,
+      "max_queued": 18,
+      "weight": 8.61
+    },
+    {
+      "tenant_id": "tenant-11",
+      "rate_limit_rps": 7.9,
+      "burst": 15.8,
+      "max_concurrency": 64,
+      "max_queued": 16,
+      "weight": 7.9
+    },
+    {
+      "tenant_id": "tenant-12",
+      "rate_limit_rps": 7.3,
+      "burst": 14.6,
+      "max_concurrency": 59,
+      "max_queued": 15,
+      "weight": 7.3
+    },
+    {
+      "tenant_id": "tenant-13",
+      "rate_limit_rps": 6.8,
+      "burst": 13.6,
+      "max_concurrency": 55,
+      "max_queued": 14,
+      "weight": 6.8
+    },
+    {
+      "tenant_id": "tenant-14",
+      "rate_limit_rps": 6.36,
+      "burst": 12.72,
+      "max_concurrency": 51,
+      "max_queued": 13,
+      "weight": 6.36
+    },
+    {
+      "tenant_id": "tenant-15",
+      "rate_limit_rps": 5.97,
+      "burst": 11.94,
+      "max_concurrency": 48,
+      "max_queued": 12,
+      "weight": 5.97
+    },
+    {
+      "tenant_id": "tenant-16",
+      "rate_limit_rps": 5.64,
+      "burst": 11.28,
+      "max_concurrency": 46,
+      "max_queued": 12,
+      "weight": 5.64
+    },
+    {
+      "tenant_id": "tenant-17",
+      "rate_limit_rps": 5.34,
+      "burst": 10.68,
+      "max_concurrency": 43,
+      "max_queued": 11,
+      "weight": 5.34
+    },
+    {
+      "tenant_id": "tenant-18",
+      "rate_limit_rps": 5.07,
+      "burst": 10.14,
+      "max_concurrency": 41,
+      "max_queued": 11,
+      "weight": 5.07
+    },
+    {
+      "tenant_id": "tenant-19",
+      "rate_limit_rps": 4.83,
+      "burst": 9.66,
+      "max_concurrency": 39,
+      "max_queued": 10,
+      "weight": 4.83
+    },
+    {
+      "tenant_id": "tenant-20",
+      "rate_limit_rps": 4.61,
+      "burst": 9.22,
+      "max_concurrency": 37,
+      "max_queued": 10,
+      "weight": 4.61
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "defaults": {
+    "duration_s": 80,
+    "warmup_s": 10,
+    "cancel_fraction": 0.03,
+    "client": {"ttft_timeout_s": 15, "idle_timeout_s": 15, "drain_s": 30}
+  },
+  "scenarios": [
+    {
+      "name": "steady",
+      "title": "No fault (control)",
+      "description": "Skewed traffic from 20 tenants at about 175 sessions/s; no fault injected.",
+      "windows": [],
+      "faults": []
+    },
+    {
+      "name": "provider_a_outage",
+      "title": "Provider A outage",
+      "description": "Provider A fails from t=30s to t=55s: open streams are reset, 70% of new calls fail fast and 30% hang.",
+      "windows": [{"kind": "outage", "label": "provider A outage", "start": 30, "end": 55}],
+      "faults": [
+        {"at": 30, "set": {"provider-a": {"outage": true, "hang_fraction": 0.3}}},
+        {"at": 55, "set": {"provider-a": {"outage": false}}}
+      ]
+    },
+    {
+      "name": "provider_a_latency_spike",
+      "title": "Provider A latency spike",
+      "description": "Provider A time to first token and inter-chunk gaps are multiplied by 8 from t=30s to t=55s.",
+      "windows": [{"kind": "latency", "label": "provider A latency x8", "start": 30, "end": 55}],
+      "faults": [
+        {"at": 30, "set": {"provider-a": {"latency_multiplier": 8.0}}},
+        {"at": 55, "set": {"provider-a": {"latency_multiplier": 1.0}}}
+      ]
+    },
+    {
+      "name": "malformed_chunks",
+      "title": "Malformed streaming chunks",
+      "description": "From t=20s to t=60s, 1% of provider A chunks are corrupt (cut-off JSON, non-JSON bytes, wrong index, missing field).",
+      "windows": [{"kind": "malformed", "label": "provider A corrupt chunks 1%", "start": 20, "end": 60}],
+      "faults": [
+        {"at": 20, "set": {"provider-a": {"malformed_rate": 0.01}}},
+        {"at": 60, "set": {"provider-a": {"malformed_rate": 0.0}}}
+      ]
+    },
+    {
+      "name": "noisy_tenant",
+      "title": "One tenant at 20x its share",
+      "description": "tenant-03 (9.1% of normal traffic) sends 20 times its normal rate from t=25s to t=55s.",
+      "windows": [{"kind": "noisy", "label": "tenant-03 at 20x", "start": 25, "end": 55}],
+      "faults": [],
+      "noisy": {"offset_s": 25, "length_s": 30}
+    },
+    {
+      "name": "slow_consumer",
+      "title": "Slow-consumer clients",
+      "description": "From t=20s to t=60s, 8% of sessions request 2.4 MB of output and read from the socket once a second through a small receive buffer; a quarter of them stop reading entirely.",
+      "windows": [{"kind": "slow", "label": "8% slow or stalled clients", "start": 20, "end": 60}],
+      "faults": [],
+      "slow_consumers": {
+        "start_s": 20, "end_s": 60, "fraction": 0.08, "stalled_share": 0.25,
+        "chunk_bytes": 16000, "chunks": 150, "read_interval_s": 1.0, "rcvbuf": 2048, "hold_s": 45
+      }
+    },
+    {
+      "name": "both_providers_down",
+      "title": "Both providers down",
+      "description": "Providers A and B both fail from t=30s to t=45s.",
+      "windows": [{"kind": "outage", "label": "providers A and B outage", "start": 30, "end": 45}],
+      "faults": [
+        {"at": 30, "set": {"provider-a": {"outage": true, "hang_fraction": 0.3}, "provider-b": {"outage": true, "hang_fraction": 0.3}}},
+        {"at": 45, "set": {"provider-a": {"outage": false}, "provider-b": {"outage": false}}}
+      ]
+    },
+    {
+      "name": "combined_timeline",
+      "title": "All faults in sequence",
+      "description": "One 165 s run with each fault in turn: corrupt chunks, latency spike, slow consumers, noisy tenant, provider A outage.",
+      "duration_s": 165,
+      "windows": [
+        {"kind": "malformed", "label": "provider A corrupt chunks 1%", "start": 15, "end": 30},
+        {"kind": "latency", "label": "provider A latency x8", "start": 40, "end": 58},
+        {"kind": "slow", "label": "8% slow or stalled clients", "start": 65, "end": 85},
+        {"kind": "noisy", "label": "tenant-03 at 20x", "start": 92, "end": 110},
+        {"kind": "outage", "label": "provider A outage", "start": 122, "end": 142}
+      ],
+      "faults": [
+        {"at": 15, "set": {"provider-a": {"malformed_rate": 0.01}}},
+        {"at": 30, "set": {"provider-a": {"malformed_rate": 0.0}}},
+        {"at": 40, "set": {"provider-a": {"latency_multiplier": 8.0}}},
+        {"at": 58, "set": {"provider-a": {"latency_multiplier": 1.0}}},
+        {"at": 122, "set": {"provider-a": {"outage": true, "hang_fraction": 0.3}}},
+        {"at": 142, "set": {"provider-a": {"outage": false}}}
+      ],
+      "noisy": {"offset_s": 92, "length_s": 18},
+      "slow_consumers": {
+        "start_s": 65, "end_s": 85, "fraction": 0.08, "stalled_share": 0.25,
+        "chunk_bytes": 4000, "chunks": 100, "read_interval_s": 1.0, "rcvbuf": 2048, "hold_s": 45
+      }
+    }
+  ]
+}
