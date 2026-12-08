@@ -3,7 +3,7 @@ name = "agent-service-under-load"
 version = "0.1.0"
 description = "Multi-tenant streaming agent session service with admission control, fair scheduling and provider failover, plus a naive baseline and a fault-injection load benchmark."
 authors = [
-    { name = "Ritwika Kancharla", email = "ritwikareddykancharla@gmail.com" }
+    { name = "Ritwika Kancharla" }
 ]
 requires-python = ">=3.12"
 dependencies = [

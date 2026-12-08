@@ -1,5 +1,7 @@
 # Agent session service under load
 
+**Live UI:** https://d2s3jtydbzyncu.cloudfront.net · **Design:** [doc/system_design.md](doc/system_design.md) · **API:** [doc/api.md](doc/api.md)
+
 A multi-tenant service that runs streaming agent sessions at high concurrency and keeps serving when its model provider does not. It comes with a naive baseline of the same API, an in-repo load generator, five injected faults, and a recorded comparison of the two under each fault.
 
 - Async FastAPI front end, responses streamed as server-sent events (SSE)
